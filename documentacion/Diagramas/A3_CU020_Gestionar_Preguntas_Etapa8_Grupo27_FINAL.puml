@@ -1,0 +1,178 @@
+@startuml
+title CU020 - Gestionar Preguntas - Etapa 8 - Grupo 27
+hide footbox
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+<style>
+participant {
+  Padding 35
+}
+</style>
+skinparam BoxPadding 10
+
+actor Consultor
+boundary "UI - Gestionar Preguntas" as UI
+control "GestorPreguntas" as GP
+participant "PreguntaDAO" as PDAO <<DAO>>
+participant "CompetenciaDAO" as CDAO <<DAO>>
+participant "FactorDAO" as FDAO <<DAO>>
+
+note over UI, GP
+    La UI representa la frontera web, incluido PreguntasController.
+    Las consultas del gestor se ejecutan mediante leerReporte().
+    Los DAO se representan por sus interfaces.
+end note
+
+Consultor -> UI : seleccionarPreguntas()
+activate UI
+UI -> GP : listarCompetencias()
+activate GP
+GP -> CDAO : listarActivas()
+CDAO --> GP : List<Competencia>
+GP --> UI : List<CompetenciaGestionDTO>
+deactivate GP
+UI -> GP : listarFactores("")
+activate GP
+GP -> FDAO : buscar("", "")
+FDAO --> GP : List<Factor>
+GP --> UI : List<FactorGestionDTO>
+deactivate GP
+UI --> Consultor : mostrarPantallaBusqueda()\nCompetencia | Factor | Nombre Pregunta\nGrilla vacia
+
+loop Mientras la pantalla de gestion permanezca abierta
+    alt Presiona Salir
+        Consultor -> UI : presionarSalir()
+        UI --> Consultor : volverPantallaPrincipal()
+        note over UI : Finaliza CU020 sin guardar cambios pendientes.
+
+    else Cambia la competencia del filtro
+        Consultor -> UI : seleccionarCompetencia(codigoCompetencia)
+        UI -> GP : listarFactores(codigoCompetencia)
+        activate GP
+        alt Selecciona todas las competencias
+            GP -> FDAO : buscar("", "")
+            FDAO --> GP : List<Factor>
+        else Selecciona una competencia vigente
+            GP -> CDAO : buscarPorCodigo(codigoCompetencia)
+            CDAO --> GP : Competencia
+            GP -> FDAO : buscarPorCompetencia(competencia)
+            FDAO --> GP : List<Factor>
+        end
+        GP --> UI : List<FactorGestionDTO>
+        deactivate GP
+        UI --> Consultor : actualizarFiltroFactores()
+
+    else Presiona Limpiar
+        Consultor -> UI : presionarLimpiar()
+        note over UI : Restablece criterios, grilla, seleccion y ultima busqueda.
+        UI -> GP : listarFactores("")
+        activate GP
+        GP -> FDAO : buscar("", "")
+        FDAO --> GP : List<Factor>
+        GP --> UI : List<FactorGestionDTO>
+        deactivate GP
+        UI --> Consultor : mostrarGrillaVacia()
+
+    else Presiona Nuevo
+        Consultor -> UI : presionarNuevo()
+        ref over Consultor, UI, GP
+            CU021 - Dar de Alta Pregunta
+        end ref
+        note over UI, GP
+            Cada alta exitosa devuelve PreguntaGestionDTO.
+            La UI conserva los DTO de las altas confirmadas,
+            incluso cuando CU021 permite cargar varias preguntas.
+        end note
+        alt Se confirmo al menos un alta
+            alt Existe una busqueda previa
+                UI -> GP : buscar(competencia, factor, nombrePregunta)
+                activate GP
+                note over UI, GP : Reutiliza los criterios de la ultima busqueda ejecutada.
+                GP -> PDAO : buscar(competencia, factor, nombrePregunta)
+                PDAO --> GP : List<Pregunta>
+                GP --> UI : List<PreguntaGestionDTO>
+                deactivate GP
+                UI --> Consultor : actualizarGrillaPreguntas()
+            else No existe una busqueda previa
+                UI --> Consultor : actualizarGrillaConAltasConfirmadas()
+            end
+        else Sale sin confirmar nuevas altas
+            UI --> Consultor : conservarGrilla()
+        end
+
+    else Presiona Buscar
+        Consultor -> UI : ingresarCriterios(competencia, factor, nombrePregunta)
+        Consultor -> UI : presionarBuscar()
+        alt No ingreso ningun criterio
+            UI --> Consultor : mostrarMensajeError(\n"Debe ingresar al menos un criterio de busqueda")
+        else Ingreso al menos un criterio
+            UI -> GP : buscar(competencia, factor, nombrePregunta)
+            activate GP
+            note right of GP : Normaliza y valida criterios antes de consultar.
+            alt Criterios validos
+                GP -> PDAO : buscar(competencia, factor, nombrePregunta)
+                activate PDAO
+                note right of PDAO
+                    Criterios informados combinados con AND.
+                    Coincidencia por "contiene".
+                    Excluir preguntas eliminadas logicamente.
+                end note
+                PDAO --> GP : List<Pregunta>
+                deactivate PDAO
+                note right of GP : Mapea entidades a PreguntaGestionDTO.
+                GP --> UI : List<PreguntaGestionDTO>
+                note over UI : Conserva los criterios de la busqueda ejecutada.
+                UI --> Consultor : mostrarGrillaPreguntas()\nCompetencia | Factor | Enunciado
+                opt No existen coincidencias
+                    UI --> Consultor : mostrarGrillaVacia()\nmostrarAvisoSinResultados()
+                end
+            else Criterios invalidos
+                GP --> UI : ExcepcionNegocio(VALIDACION)
+                UI --> Consultor : mostrarMensajeError()
+            end
+            deactivate GP
+        end
+
+    else Selecciona una pregunta de la grilla
+        Consultor -> UI : seleccionarPregunta(idPregunta)
+        alt Presiona Modificar
+            Consultor -> UI : presionarModificar()
+            ref over Consultor, UI, GP
+                CU022 - Modificar Pregunta
+                (idPregunta seleccionado)
+            end ref
+        else Presiona Eliminar
+            Consultor -> UI : presionarEliminar()
+            ref over Consultor, UI, GP
+                CU023 - Dar de Baja Pregunta
+                (idPregunta seleccionado)
+            end ref
+        end
+        alt Operacion confirmada
+            opt Se confirmo la baja
+                note over UI : Quita la pregunta eliminada de la grilla local.
+            end
+            alt Existe una busqueda previa
+                UI -> GP : buscar(competencia, factor, nombrePregunta)
+                activate GP
+                note over UI, GP : Reutiliza los criterios de la ultima busqueda ejecutada.
+                GP -> PDAO : buscar(competencia, factor, nombrePregunta)
+                activate PDAO
+                PDAO --> GP : List<Pregunta>
+                deactivate PDAO
+                note right of GP : Mapea entidades a PreguntaGestionDTO.
+                GP --> UI : List<PreguntaGestionDTO>
+                deactivate GP
+                UI --> Consultor : actualizarGrillaPreguntas()
+            else No existe una busqueda previa
+                note over UI : Actualiza el DTO modificado o conserva la baja local.
+                UI --> Consultor : actualizarGrillaPreguntas()
+            end
+        else Operacion cancelada o sin confirmacion de exito
+            UI --> Consultor : conservarGrilla()
+        end
+    end
+end
+
+deactivate UI
+@enduml

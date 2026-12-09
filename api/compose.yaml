@@ -1,0 +1,53 @@
+name: grupo27-entrega
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: evaluaciones
+      POSTGRES_USER: evaluaciones
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evaluaciones -d evaluaciones"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+  pgadmin:
+    image: dpage/pgadmin4:9.19.0
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?Falta PGADMIN_PASSWORD}
+      PGADMIN_CONFIG_SERVER_MODE: 'True'
+    ports:
+      - "127.0.0.1:8081:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+      - ./infra/servers.json:/pgadmin4/servers.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+  ldap:
+    build: ./infra/ldap
+    environment:
+      LDAP_ADMIN_PASSWORD: ${LDAP_ADMIN_PASSWORD:?Falta LDAP_ADMIN_PASSWORD}
+      LDAP_TEST_PASSWORD: ${LDAP_TEST_PASSWORD:?Falta LDAP_TEST_PASSWORD}
+    ports:
+      - "127.0.0.1:1636:636"
+    volumes:
+      - ldap_data:/var/lib/ldap-tp
+    healthcheck:
+      test: ["CMD-SHELL", "LDAPTLS_CACERT=/var/lib/ldap-tp/tls/ca.crt ldapwhoami -x -H ldaps://127.0.0.1:636 -D uid=consultor,ou=people,dc=grupo27,dc=local -w \"$$LDAP_TEST_PASSWORD\" >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  postgres_data:
+  pgadmin_data:
+  ldap_data:
+

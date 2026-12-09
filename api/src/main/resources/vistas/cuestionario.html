@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="csrf-header" content="@@CSRF_HEADER@@"><meta name="csrf-token" content="@@CSRF_VALOR@@"><title>Cuestionario · Gestión de Evaluaciones</title><link rel="stylesheet" href="/css/base.css"><link rel="stylesheet" href="/css/cuestionario.css"><script defer src="/js/cuestionario.js"></script></head>
+<body><header><div class="brand"><span class="logo" aria-hidden="true">27</span><div><strong>Gestión de Evaluaciones de Perfiles</strong><small>Grupo 27 · UTN FRSF</small></div></div><div class="user">Perfil Candidato</div></header>
+<main><section class="panel"><p class="eyebrow">CU026</p><h1 id="titulo">Cuestionario</h1><p id="identidad" class="muted"></p><div id="mensaje" role="alert" class="mensaje"></div>
+<div id="instrucciones" hidden><h2 id="subtitulo">Instrucciones</h2><p id="texto" class="instrucciones"></p><p id="condiciones"></p><div class="actions"><button id="cancelar">Cancelar</button><button id="iniciar" class="primary">Aceptar</button></div></div>
+<div id="realizacion" hidden><div class="progreso"><strong id="bloque"></strong><span id="tiempo" aria-live="off"></span></div><progress id="avance" value="0" max="1"></progress><form id="respuestas"><div id="preguntas"></div><div class="actions"><button id="guardar" type="button">Guardar y salir</button><button id="siguiente" type="submit" class="primary">Siguiente</button></div></form></div>
+<div id="fin" hidden><p id="resultado" role="status"></p><div class="actions"><button id="salir" class="primary">Salir</button></div></div>
+<button id="reintentar" type="button" hidden>Consultar estado</button>
+<form id="logout" method="post" action="/logout" hidden><input type="hidden" name="@@CSRF_NOMBRE@@" value="@@CSRF_VALOR@@"></form></section></main><footer>Universidad Tecnológica Nacional · 2026</footer></body></html>

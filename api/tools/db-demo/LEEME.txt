@@ -1,0 +1,12 @@
+Scripts de datos ficticios (Grupo 27 - Etapa 8)
+
+1. Instalacion vigente (migraciones V1-V5):
+   - datos_demo_catalogo_V5.sql
+     Es el unico script compatible con el esquema V5. Se carga automaticamente desde INSTALAR.cmd.
+     Contiene catalogo (consultores, empresas, puestos, competencias, factores, preguntas y candidatos)
+     sin evaluaciones heredadas; las evaluaciones se generan desde la aplicacion (CU025).
+
+2. Scripts heredados de Etapa 7 (migraciones V1-V4):
+   - datos_demo.sql, validar_demo.sql, verificar_demo.sql, contar_demo.sql, resultados_esperados.txt
+     Se conservan unicamente como soporte de la prueba de compatibilidad sobre base temporal V4
+     (PersistenciaPostgresTest). NO ejecutar datos_demo.sql sobre una base que ya tenga V5 aplicada.

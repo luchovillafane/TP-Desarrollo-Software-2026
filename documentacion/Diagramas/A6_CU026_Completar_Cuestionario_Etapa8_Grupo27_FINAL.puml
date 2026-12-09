@@ -1,0 +1,349 @@
+@startuml
+title CU026 - Completar Cuestionario (Etapa 8 - Grupo 27)
+
+hide footbox
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam ParticipantPadding 16
+skinparam BoxPadding 8
+skinparam maxMessageSize 75
+skinparam shadowing false
+
+autonumber
+
+actor Candidato
+boundary "UI - Completar Cuestionario" as UI
+control "GestorCuestionarios" as GC
+participant "EjecucionCuestionarioDAO" as EDAO <<DAO>>
+participant "ModeloEvaluacionDAO" as MDAO <<DAO>>
+entity "Cuestionario" as CUEST
+entity "ModeloEvaluacion" as ME
+control "PoliticaAccesoCuestionario" as POL
+control "SelectorPreguntasAleatorias" as SEL
+control "CalculadorResultados" as CALC
+participant "ResultadoCompetenciaDAO" as RDAO <<DAO>>
+
+note over Candidato, GC
+  Precondición: candidato autenticado (CU001).
+  Cuestionario generado en CU025 con modelo histórico.
+  UI incluye controlador web y sesión; p es PrincipalCandidato.
+  acceso es el identificador de acceso guardado en la sesión.
+end note
+note over GC, EDAO
+  Cada operación pública del gestor se ejecuta mediante
+  EjecutorTransaccional.escribir(). La respuesta se emite
+  después del commit; ante excepción se revierte la operación.
+end note
+
+== A. Ingreso y validación de acceso ==
+
+Candidato -> UI : ingresarACompletarCuestionario()
+activate UI
+UI -> GC : obtenerCuestionario(p, acceso)
+activate GC
+GC -> GC : contexto(p, acceso, true)
+GC -> EDAO : bloquear(p.idCuestionario(), p.idCandidato())
+EDAO --> GC : cuestionario
+alt Cuestionario no disponible
+    GC --> UI : ExcepcionNegocio(VALIDACION)
+    UI --> Candidato : informarError()
+    break CU termina sin acceso
+    end
+else Cuestionario disponible
+    GC -> CUEST : getProcesoEvaluacion()
+    CUEST --> GC : proceso
+    GC -> MDAO : buscarPorProceso(idProcesoEvaluacion)
+    MDAO --> GC : modelo histórico
+    GC -> ME : tiempoMaximoEstadoActivo(),\ntiempoMaximoCuestionario(), maximoAccesos()
+    ME --> GC : plazos y máximo de accesos
+    GC -> POL : validar(estado, generación, inicio, ahora,\ndías, minutos, accesos, máximo, acceso == null)
+    POL --> GC : estado validado
+    opt Estado validado distinto del persistido
+        GC -> EDAO : cambiarEstado(idCuestionario, estadoAnterior,\nestadoValidado, ahora)
+        EDAO --> GC : void
+    end
+    GC -> GC : vista(contexto, acceso, null)
+    opt Estado EN_PROCESO
+        GC -> EDAO : bloques(idCuestionario)
+        EDAO --> GC : List<Bloque>
+        opt Acceso de sesión vigente
+            GC -> EDAO : preguntas(idBloqueActual)
+            EDAO --> GC : List<Asignada> con selecciones
+        end
+    end
+    GC --> UI : GestorCuestionarios.Vista
+end
+deactivate GC
+
+note over GC, POL
+  contexto: bloquea el cuestionario del candidato, recupera
+  el modelo histórico, valida plazos, estado y accesos,
+  y persiste el cambio de estado si corresponde.
+  El tiempo de realización se mide desde el primer inicio.
+end note
+note over UI, GC
+  Vista contiene datos de presentación, instrucciones, bloque,
+  preguntas, opciones sin ponderaciones, selecciones guardadas,
+  segundos restantes y cantidad de accesos.
+end note
+
+alt Estado SIN_CONTESTAR
+    UI --> Candidato : informarVencimientoDelPlazoDeInicio()
+else Estado INCOMPLETO
+    UI --> Candidato : informarTiempoOAccesosSuperados()
+else Estado COMPLETO o SESION_SUPERADA
+    UI --> Candidato : informarEstadoYPermitirSalir()
+else Acceso habilitado (ACTIVO, REANUDAR o EN_PROCESO)
+
+    == B. Inicio o reanudación ==
+
+    alt ACTIVO o REANUDAR
+        alt ACTIVO - primer ingreso
+            UI --> Candidato : mostrarInstruccionesYCondiciones()
+        else REANUDAR - nuevo ingreso
+            UI --> Candidato : mostrarConfirmacionReanudacion()\n(bloque pendiente y accesos utilizados)
+        end
+        alt Presiona Cancelar
+            Candidato -> UI : presionarCancelar()
+            UI --> Candidato : cerrarSesionYVolverAlLogin()
+            break CU termina sin registrar acceso
+            end
+        else Presiona Aceptar
+            Candidato -> UI : presionarAceptar()
+            UI --> Candidato : solicitarConfirmacionInicioOReanudacion()
+            Candidato -> UI : aceptarOCancelarConfirmacion()
+            alt Cancela confirmación
+                UI --> Candidato : permanecerEnPantallaDeInstrucciones()
+                break No se inicia ni registra acceso en este intento
+                end
+            else Confirma
+                UI -> GC : iniciarOReanudar(p, acceso, ip)
+                activate GC
+                GC -> GC : contexto(p, acceso, true)
+                note right of GC
+                  Repite bloqueo, lectura del modelo y validación
+                  detallados en A antes de iniciar o reanudar.
+                end note
+                alt No vigente o acceso ya asociado a sesión
+                    GC -> GC : vista(contexto, acceso, null)
+                    note right of GC : No registrar otro acceso.
+                else Vigente y nuevo acceso
+                    alt Primer inicio - ACTIVO
+                        GC -> SEL : seleccionarPreguntas(modelo)
+                        activate SEL
+                        loop Por cada competencia histórica y sus factores
+                            SEL -> SEL : seleccionarDosPorFactor(factor)
+                        end
+                        note right of SEL
+                          Selección aleatoria de dos preguntas por factor;
+                          se mezcla el orden de todas las seleccionadas.
+                        end note
+                        SEL --> GC : List<PreguntaEvaluacion>
+                        deactivate SEL
+                        GC -> EDAO : crearBloques(idCuestionario, preguntas,\ncantidadPreguntasPorBloque, ahora)
+                        EDAO --> GC : void
+                        GC -> EDAO : cambiarEstado(idCuestionario, ACTIVO, EN_PROCESO, ahora)
+                        EDAO --> GC : void
+                    else Reanudación - EN_PROCESO
+                        note over GC, EDAO
+                          Se conservan los bloques, preguntas, orden y respuestas.
+                          No se vuelve a seleccionar ni generar preguntas.
+                        end note
+                    end
+                    GC -> EDAO : registrarAcceso(idCuestionario, ahora, ip)
+                    EDAO --> GC : nuevoAcceso
+                    GC -> GC : contexto(p, nuevoAcceso, false)
+                    GC -> GC : vista(contexto, nuevoAcceso, null)
+                    GC -> EDAO : bloques(idCuestionario)
+                    EDAO --> GC : List<Bloque>
+                    GC -> EDAO : preguntas(idBloqueActual)
+                    EDAO --> GC : List<Asignada>
+                end
+                GC --> UI : Inicio(vista, acceso)
+                deactivate GC
+                UI -> UI : guardarIdentificadorDeAccesoEnSesion()
+            end
+        end
+    else EN_PROCESO con acceso vigente en la misma sesión
+        note over UI, GC : Se utiliza la vista recuperada en A; no se registra otro acceso.
+    end
+
+    alt Vista EN_PROCESO
+        UI --> Candidato : mostrarBloque(preguntas, opciones,\nseleccionesPrevias, tiempo, progreso)
+    else Estado no habilitado
+        UI --> Candidato : informarEstado()
+        break CU termina sin nuevo bloque
+        end
+    end
+
+    == C y D. Responder bloques / guardar y salir ==
+
+    loop Mientras haya bloque pendiente y vista EN_PROCESO
+        opt Temporizador de UI llega a cero
+            UI -> GC : obtenerCuestionario(p, acceso)
+            activate GC
+            GC -> GC : contexto(p, acceso, true)
+            GC -> GC : vista(contexto, acceso, null)
+            GC --> UI : Vista con estado y segundos restantes
+            deactivate GC
+            alt Estado INCOMPLETO, sesión superada u otro estado terminal
+                UI --> Candidato : informarEstado()
+                break CU termina sin guardar selecciones locales
+                end
+            else Aún vigente
+                UI -> UI : actualizarTiempoRestante()
+            end
+        end
+        Candidato -> UI : seleccionarRespuestas()
+
+        alt Presiona Guardar y salir
+            Candidato -> UI : presionarGuardarYSalir()
+            UI --> Candidato : solicitarConfirmacionDeGuardado()
+            Candidato -> UI : aceptarOCancelarGuardado()
+            alt Cancela
+                UI --> Candidato : conservarSeleccionesEnPantalla()
+            else Confirma
+                UI -> GC : guardarRespuestasParciales(p, acceso, envio)
+                activate GC
+                GC -> GC : guardar(p, acceso, envio, false)
+                GC -> GC : contexto(p, acceso, false)
+                alt Plazo vencido o acceso no vigente
+                    GC -> GC : vista(contexto, acceso, null)
+                    GC --> UI : Vista sin guardado
+                    UI --> Candidato : informarEstado()
+                else Cuestionario habilitado
+                    GC -> EDAO : bloques(idCuestionario)
+                    EDAO --> GC : List<Bloque>
+                    GC -> EDAO : preguntas(idBloqueActual)
+                    EDAO --> GC : List<Asignada>
+                    note over GC, ME
+                      Validar bloque actual, preguntas asignadas,
+                      opciones históricas válidas y sin duplicados.
+                      Se admiten respuestas parciales, incluso ninguna.
+                    end note
+                    alt Envío inválido
+                        GC --> UI : ExcepcionNegocio(VALIDACION)
+                        UI --> Candidato : informarErrorSinAvanzar()
+                    else Envío válido
+                        loop Por cada selección válida
+                            GC -> EDAO : guardarRespuesta(idPreguntaAsignada, itemHistorico, ahora)
+                        end
+                        GC -> GC : contexto(p, acceso, false)
+                        GC -> GC : vista(contexto, acceso, "Progreso guardado.")
+                        GC --> UI : Vista con guardado confirmado
+                        UI -> UI : invalidarSesion()
+                        UI --> Candidato : informarProgresoGuardadoYVolverAlLogin()
+                        break CU termina; bloque abierto y cuestionario EN_PROCESO
+                        end
+                    end
+                end
+                deactivate GC
+            end
+
+        else Presiona Siguiente o Finalizar
+            Candidato -> UI : presionarSiguienteOFinalizar()
+            UI -> UI : comprobarRespuestasPresentes()
+            alt Faltan respuestas en el bloque (6.A)
+                UI --> Candidato : mostrarPreguntasSinResponder()
+                note over UI, Candidato : Conservar selecciones; no cerrar ni avanzar.
+            else Todas respondidas en pantalla
+                opt Es el último bloque
+                    UI --> Candidato : mostrarConfirmacionFinalizacion()
+                    Candidato -> UI : aceptarOCancelarFinalizacion()
+                end
+                alt Cancela la confirmación final
+                    UI --> Candidato : continuarEnUltimoBloque()
+                else Solicita Siguiente o confirma Finalizar
+                    UI -> GC : confirmarBloque(p, acceso, envio)
+                    activate GC
+                    GC -> GC : guardar(p, acceso, envio, true)
+                    GC -> GC : contexto(p, acceso, false)
+                    alt Tiempo vencido o sesión no vigente
+                        GC -> GC : vista(contexto, acceso, null)
+                        GC --> UI : Vista con estado actualizado
+                        UI --> Candidato : informarEstado()
+                        break CU termina por estado no habilitado
+                        end
+                    else Cuestionario habilitado
+                        GC -> EDAO : bloques(idCuestionario)
+                        EDAO --> GC : List<Bloque>
+                        GC -> EDAO : preguntas(idBloqueActual)
+                        EDAO --> GC : List<Asignada>
+                        note over GC, ME
+                          Revalidar bloque abierto, pertenencia de preguntas,
+                          opciones del modelo histórico, ausencia de duplicados
+                          y totalidad de respuestas. No confiar en la UI.
+                        end note
+                        alt Bloque cambiado o respuestas inválidas/incompletas
+                            GC --> UI : ExcepcionNegocio(VALIDACION)
+                            UI --> Candidato : informarErrorSinAvanzar()
+                        else Bloque válido y plazo vigente
+                            loop Por cada selección válida
+                                GC -> EDAO : guardarRespuesta(idPreguntaAsignada, itemHistorico, ahora)
+                            end
+                            GC -> EDAO : cerrarBloque(idBloqueActual, ahora)
+                            EDAO --> GC : void
+                            alt Quedan más bloques (8.A)
+                                GC -> EDAO : abrirBloque(idBloqueSiguiente, ahora)
+                                EDAO --> GC : void
+                                GC -> GC : contexto(p, acceso, false)
+                                GC -> GC : vista(contexto, acceso, null)
+                                GC -> EDAO : bloques(idCuestionario)
+                                EDAO --> GC : List<Bloque>
+                                GC -> EDAO : preguntas(idBloqueSiguiente)
+                                EDAO --> GC : List<Asignada>
+                                GC --> UI : Vista del siguiente bloque
+                                UI --> Candidato : mostrarSiguienteBloque()
+                            else Se confirmó el último bloque
+                                == E. Cálculo y finalización ==
+                                note over GC, RDAO
+                                  Transacción única: respuestas, cierre del último bloque,
+                                  cálculo, persistencia de resultados y estado COMPLETO.
+                                  Si falla alguna operación, se revierte todo.
+                                end note
+                                GC -> EDAO : seleccionesCompletas(idCuestionario)
+                                EDAO --> GC : Map<Integer, Integer>
+                                GC -> CALC : calcular(modelo, selecciones)
+                                activate CALC
+                                note right of CALC
+                                  Recupera ponderaciones del modelo histórico.
+                                  Factor: promedio de dos respuestas.
+                                  Competencia: promedio de factores.
+                                  Rechaza preguntas o ítems ajenos al modelo.
+                                end note
+                                CALC --> GC : List<CompetenciaCalculada>
+                                deactivate CALC
+                                loop Por cada competencia calculada
+                                    GC -> EDAO : construirResultado(cuestionario, calculada)
+                                    EDAO --> GC : ResultadoCompetencia con factores
+                                    GC -> RDAO : guardar(resultado)
+                                    RDAO --> GC : void
+                                end
+                                GC -> EDAO : cambiarEstado(idCuestionario, EN_PROCESO, COMPLETO, ahora)
+                                EDAO --> GC : void
+                                GC -> GC : contexto(p, acceso, false)
+                                GC -> GC : vista(contexto, acceso, null)
+                                GC --> UI : Vista COMPLETO (commit confirmado)
+                                UI --> Candidato : mostrarCuestionarioCompleto()
+                                Candidato -> UI : presionarSalir()
+                                UI --> Candidato : cerrarSesionYVolverAlLogin()
+                                break CU termina: cuestionario COMPLETO
+                                end
+                            end
+                        end
+                    end
+                    deactivate GC
+                end
+            end
+        end
+    end
+end
+
+note over UI, GC
+  Ante error de persistencia o comunicación, no informar éxito.
+  La UI permite consultar el estado antes de repetir la operación.
+  Consultar puede descartar selecciones locales no guardadas.
+end note
+
+deactivate UI
+@enduml

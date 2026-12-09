@@ -1,0 +1,1 @@
+#paso1 td input[type=checkbox]{width:auto;accent-color:var(--primary)}#paso1 h2:not(:first-child){margin-top:24px}#paso2 .filtros{grid-template-columns:minmax(0,1fr)}#paso3 td:last-child{font-family:monospace;font-weight:700}#claves td,#competencias td{width:auto}#mensaje{white-space:pre-line}#paso3 .tabla-wrap{margin-top:16px}#paso3 p{overflow-wrap:anywhere}

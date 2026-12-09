@@ -1,0 +1,48 @@
+# Backend
+target/
+*.class
+*.jar
+
+# Credenciales
+local/
+.env
+.env.*
+!.env.example
+ACCESO_CONSULTOR.txt
+
+# Certificados
+*.p12
+*.pfx
+*.jks
+*.key
+*.pem
+
+# Frontend
+node_modules/
+.next/
+out/
+build/
+next-env.d.ts
+*.tsbuildinfo
+
+# Testing
+coverage/
+*.exec
+
+# Logs
+*.log
+npm-debug.log*
+
+# IDE
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.settings/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
+/documentacion/*Etapa 8*Grupo 27.pdf

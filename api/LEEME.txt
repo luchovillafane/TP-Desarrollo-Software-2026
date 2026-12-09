@@ -1,0 +1,61 @@
+GRUPO 27 - GESTION DE EVALUACIONES DE PERFILES
+Etapa 8 - Entrega completa para Windows x64
+=================================================
+
+INSTALACION (primera vez)
+1. Extraer TODO el ZIP a una carpeta nueva, no ejecutar dentro del ZIP.
+2. Hacer doble clic en INSTALAR.cmd (en la raiz del ZIP extraido).
+3. Si Windows pide permiso, autorizarlo si se desea instalar los requisitos.
+   Si solicita reiniciar, reiniciar y volver a hacer doble clic en INSTALAR.cmd.
+   Si Docker Desktop solicita aceptar sus condiciones, hacerlo si se esta de acuerdo.
+4. Al aparecer "INSTALACION COMPLETA Y LOGIN VERIFICADO", anotar el usuario y
+   la contrasena que se muestran. Se guarda una copia local en
+   Proyecto/local/ACCESO_CONSULTOR.txt. No compartir ese archivo.
+5. Hacer doble clic en INICIAR.cmd. La pagina se abre automaticamente:
+   https://localhost:8443. Mantener abierta la ventana del programa.
+6. Elegir "Ingresar como usuario consultor" e ingresar CONSULTOR y la clave
+   generada en esa instalacion. No hay una clave compartida entre equipos.
+
+El navegador puede advertir sobre el certificado local autofirmado. Comprobar
+que la direccion sea exactamente https://localhost:8443 y que se trate del
+sistema que se acaba de instalar. Chrome/Edge permiten continuar en opciones
+avanzadas cuando su politica lo permite. No se desactiva TLS ni se instalan
+certificados en la confianza global de Windows.
+Para cerrar, cerrar sesion en la pagina y presionar Ctrl+C en INICIAR.cmd.
+En usos posteriores solo abrir INICIAR.cmd, no volver a instalar.
+
+REQUISITOS Y COMPORTAMIENTO
+- Windows 11 x64 (Intel/AMD), virtualizacion disponible, internet para la primera
+  instalacion, permisos de instalacion, espacio y memoria para Docker Desktop.
+- JDK 21 y Docker Desktop con motor Linux/WSL 2. Si falta JDK 21, el instalador
+  intenta instalar Temurin mediante winget con autorizacion; si falta Docker,
+  descarga el instalador oficial y valida su firma. Puede haber permisos,
+  condiciones de uso y reinicios del sistema operativo. Si winget no esta
+  disponible, se requiere instalar JDK 21 mediante su instalador oficial.
+- Por el limite de 20 MB del campus virtual, este paquete se entrega sin el
+  binario precompilado Proyecto/target/gestion-evaluaciones-0.0.1-SNAPSHOT.jar.
+- Maven y Git siguen sin ser obligatorios en Windows: al ejecutar INSTALAR.cmd,
+  el instalador compila el JAR automaticamente desde pom.xml y src/ usando
+  Maven local (si esta instalado) o un contenedor Docker oficial
+  (maven:3.9-eclipse-temurin-21). Requiere internet en esa primera instalacion.
+- Puertos locales: 8443 (HTTPS), 5432 (PostgreSQL), 1636 (LDAPS), 8081 (pgAdmin).
+  Si otra aplicacion usa esos puertos, debe liberarlos. Si hay otra instalacion
+  del Grupo 27, el instalador pide permiso para detener solo sus contenedores;
+  nunca borra sus volumenes. Cerrar antes cualquier INICIAR anterior.
+- Genera automaticamente .env, certificados, una clave LDAP de 20 caracteres y
+  un nombre de proyecto Docker aislado por instalacion. No borra datos al repetir.
+- Compila y ejecuta el JAR, aplica V1-V5, carga el catalogo ficticio inicial
+  compatible con V5 y comprueba HTTPS, PostgreSQL, LDAPS y login/logout real.
+- Datos iniciales: 2 consultores (uno activo), 3 empresas, 5 puestos,
+  6 competencias, 12 factores, 36 preguntas, 20 candidatos. No incluye
+  cuestionarios antiguos: generar las evaluaciones desde CU025 para probar
+  CU026 y CU028 con el modelo historico vigente. IA en modo simulado.
+- Para reanudar una instalacion interrumpida, ejecutar INSTALAR.cmd en LA MISMA
+  carpeta. No eliminar .env ni los volumenes. No extraer encima de otra version.
+- Si ocurre un error: revisar Proyecto/instalacion.log, Proyecto/local/app-out.log
+  y app-err.log. No compartir secretos ni archivos .env o local/.
+
+CONTENIDO
+Proyecto: fuente, pruebas, pom.xml, migraciones, contenedores y scripts.
+Documentacion: manual del sistema y ocho diagramas (SVG y fuentes editables).
+VERIFICACION.txt: comprobaciones realizadas al construir este paquete y limites.

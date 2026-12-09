@@ -1,0 +1,336 @@
+@startuml
+title CU025 - Evaluar a Candidatos - Etapa 8 - Grupo 27
+
+hide footbox
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam ParticipantPadding 22
+skinparam BoxPadding 8
+
+actor Consultor
+boundary "UI - Evaluar Candidatos" as UI
+control "GestorEvaluaciones" as GE
+participant "CandidatoDAO" as CDA <<DAO>>
+participant "CuestionarioDAO" as QDAO <<DAO>>
+participant "PuestoDAO" as PDAO <<DAO>>
+participant "ProcesoEvaluacionDAO" as PEDAO <<DAO>>
+control "ConstructorModeloEvaluacion" as CME
+entity "Puesto" as PUESTO
+entity "Competencia" as COMP
+participant "FactorDAO" as FDAO <<DAO>>
+participant "PreguntaDAO" as PRDAO <<DAO>>
+control "GeneradorCuestionarios" as GC
+control "ServicioClavesAcceso" as SCA
+control "ServicioConfiguracion" as SC
+entity "GestorEvaluaciones.Borrador" as B
+participant "ModeloEvaluacionDAO" as MEDAO <<DAO>>
+entity "ModeloEvaluacion" as ME
+entity "ProcesoEvaluacion" as PE
+entity "Cuestionario" as CUEST
+control "ExportadorClavesExcel" as EXCEL
+entity "ArchivoExcel" as ARCHIVO
+
+' PASOS 1 A 3 - BUSQUEDA DE CANDIDATOS
+Consultor -> UI : seleccionarEvaluarCandidatos()
+activate UI
+note over UI, GE
+  UI incluye el controlador web y la sesión.
+  Las operaciones de lectura usan transacciones de solo lectura.
+end note
+UI --> Consultor : mostrarBusquedaCandidatos()\nApellido | Nombre | Nro Candidato
+
+loop Mientras realiza búsquedas
+    Consultor -> UI : completarFiltros(apellido, nombre, nroCandidato)
+    Consultor -> UI : presionarBuscar()
+    UI -> GE : buscarCandidatos(apellido, nombre, nroCandidato)
+    activate GE
+    alt Sin filtros o longitud inválida
+        GE --> UI : ExcepcionNegocio(VALIDACION)
+        UI --> Consultor : mostrarErrores()
+    else Filtros válidos
+        GE -> CDA : buscar(apellido, nombre, nroCandidato)
+        activate CDA
+        CDA --> GE : List<Candidato>
+        deactivate CDA
+        GE --> UI : List<CandidatoGestionDTO>
+        UI --> Consultor : mostrarGrillaCandidatos()
+    end
+    deactivate GE
+end
+
+' PASOS 4 Y 5 - ARMAR LISTA DE CANDIDATOS A EVALUAR
+loop Mientras modifica la lista de candidatos a evaluar
+    Consultor -> UI : seleccionarCandidatos()
+    Consultor -> UI : presionarAgregar()
+
+    alt No hay candidatos seleccionados
+        UI --> Consultor : mostrarMensaje("Debe seleccionar uno o más candidatos")
+    else Hay candidatos seleccionados
+        UI -> UI : agregarACandidatosAEvaluar(seleccionados)
+        UI --> Consultor : actualizarGrillaCandidatosAEvaluar()
+    end
+
+    opt Desea quitar candidatos
+        Consultor -> UI : seleccionarCandidatosAQuitar()
+        Consultor -> UI : presionarQuitar()
+        UI -> UI : quitarDeCandidatosAEvaluar(seleccionados)
+        UI --> Consultor : actualizarGrillaCandidatosAEvaluar()
+    end
+end
+
+
+' PASO 6 - VALIDAR DISPONIBILIDAD
+Consultor -> UI : presionarSiguiente()
+alt Lista vacía
+    UI --> Consultor : mostrarMensaje("Debe seleccionar candidatos")
+else Lista no vacía
+    UI -> GE : validarDisponibilidad(nrosCandidato)
+    activate GE
+    note over GE
+      Validar entre 1 y 200 números distintos.
+      Un candidato inexistente o eliminado produce un error.
+    end note
+    loop Por cada nroCandidato seleccionado
+        GE -> CDA : buscarPorNroCandidato(nroCandidato)
+        CDA --> GE : candidato
+        GE -> QDAO : buscarActivoOEnProcesoPorCandidato(candidato)
+        QDAO --> GE : cuestionario / null
+    end
+    GE --> UI : List<CandidatoGestionDTO> noDisponibles
+    deactivate GE
+    alt Existen candidatos no disponibles
+        UI --> Consultor : mostrarCandidatosNoDisponibles()
+        note over Consultor, UI
+          El CU retorna al paso 4.
+        end note
+    else Todos los candidatos están disponibles
+        ' PASO 7 - PRESENTAR PANTALLA DE EVALUACION
+        UI -> GE : listarPuestos()
+        activate GE
+        GE -> PDAO : listarActivos()
+        PDAO --> GE : List<Puesto>
+        GE --> UI : List<PuestoGestionDTO>
+        deactivate GE
+        UI --> Consultor : mostrarPantallaEvaluacion(puestos)
+
+        ' PASOS 8 A 10 - SELECCIONAR Y VALIDAR PUESTO
+        alt Presiona Siguiente sin seleccionar una función
+            Consultor -> UI : presionarSiguiente()
+            UI --> Consultor : mostrarMensaje("Debe seleccionar una función")
+            note over Consultor, UI : Retornar al paso 8.
+        else Selecciona una función o puesto
+            Consultor -> UI : seleccionarPuesto(codigoPuesto)
+            UI -> GE : seleccionarPuesto(codigoPuesto)
+            activate GE
+            GE -> PDAO : buscarPorCodigo(codigoPuesto)
+            PDAO --> GE : puesto
+            GE -> CME : inspeccionar(puesto)
+            activate CME
+            group Inspección del catálogo (reutilizada al preparar y confirmar)
+                CME -> PUESTO : getRequisitos()
+                PUESTO --> CME : requisitos
+                loop Por cada competencia requerida
+                    CME -> COMP : getCodigo() / getNombre() / getTipo()
+                    COMP --> CME : datos de la competencia
+                    opt Competencia vigente
+                        CME -> FDAO : buscarPorCompetencia(competencia)
+                        FDAO --> CME : List<Factor>
+                        loop Por cada factor
+                            CME -> PRDAO : buscarPorFactor(factor)
+                            PRDAO --> CME : List<Pregunta>
+                            note over CME
+                              Excluir preguntas y opciones eliminadas.
+                              Si hay al menos dos preguntas vigentes,
+                              validar ponderaciones y copiar preguntas e ítems.
+                            end note
+                        end
+                    end
+                    note over CME
+                      Registrar competencias sin factores evaluables.
+                      Copiar competencia, mínimo y factores evaluables.
+                    end note
+                end
+            end
+            CME --> GE : Inspeccion(detalle, competencias)
+            deactivate CME
+            GE --> UI : PuestoEvaluacionDTO
+            deactivate GE
+            alt Existen competencias no evaluables
+                UI --> Consultor : mostrarCompetenciasNoEvaluables()
+                Consultor -> UI : presionarAceptar()
+                UI --> Consultor : volverPantallaPrincipal()
+                note over Consultor, UI : El CU finaliza según el flujo 9.A.
+            else Todas las competencias son evaluables
+                UI --> Consultor : mostrarCompetenciasYPonderaciones()
+                Consultor -> UI : presionarSiguiente()
+
+                ' PASO 11 - PREPARAR EVALUACION Y GENERAR CLAVES
+                UI -> GE : prepararEvaluacion(nrosCandidato, codigoPuesto)
+                activate GE
+                ref over GE, QDAO : Revalidar disponibilidad (paso 6)
+                GE -> PDAO : buscarPorCodigo(codigoPuesto)
+                PDAO --> GE : puesto
+                GE -> CME : inspeccionar(puesto)
+                CME --> GE : Inspeccion
+                alt Candidatos o puesto no disponibles / catálogo no evaluable
+                    GE --> UI : ExcepcionNegocio
+                    UI --> Consultor : mostrarErrores()
+                else Preparación válida
+                    loop Por cada candidato
+                        GE -> CDA : buscarPorNroCandidato(nroCandidato)
+                        CDA --> GE : candidato
+                        loop Hasta obtener clave no repetida en el borrador
+                            GE -> GC : generarClaveAcceso()
+                            GC -> SCA : generarClaveAcceso()
+                            SCA --> GC : clave
+                            GC --> GE : clave
+                        end
+                        GE -> SCA : proteger(clave)
+                        SCA --> GE : hash BCrypt
+                        note over GE : Crear fila CandidatoEvaluacionDTO y conservar hash separado.
+                    end
+                    GE -> SC : obtener()
+                    SC --> GE : Parametros
+                    GE -> B : <<create>> Borrador(puesto, competencias, cfg, filas, hashes)
+                    note over B
+                      UUID y vigencia de 10 minutos.
+                      Todavía no hay proceso ni cuestionarios persistidos.
+                    end note
+                    GE --> UI : Borrador
+                    UI -> UI : guardar borrador en sesión y construir Preparacion
+                    UI --> Consultor : mostrarCandidatosYClaves()
+                end
+                deactivate GE
+
+                ' PASOS 12 Y 13 - CANCELAR O CONFIRMAR
+                opt Preparación exitosa
+                alt Presiona Cancelar
+                    Consultor -> UI : presionarCancelar()
+                    UI -> UI : descartar(id) y limpiar claves
+                    UI --> Consultor : volverPantallaPrincipal()
+                    note over Consultor, UI : Sin persistir la evaluación.
+                else Presiona Finalizar
+                    Consultor -> UI : presionarFinalizar()
+                    UI --> Consultor : solicitarConfirmacion()
+                    alt No confirma
+                        Consultor -> UI : rechazarConfirmacion()
+                        note over UI : Conservar pantalla de claves.
+                    else Confirma
+                        Consultor -> UI : aceptarConfirmacion()
+                        UI -> UI : obtener borrador de sesión por id y validar vigencia
+                        alt Borrador no disponible o vencido
+                            UI --> Consultor : mostrarErrorPreparacion()
+                        else Borrador disponible
+                            UI -> GE : confirmarEvaluacion(borrador)
+                            activate GE
+                            alt Borrador vencido o resultado incierto
+                                GE --> UI : ExcepcionNegocio
+                                UI --> Consultor : informarError()
+                            else Borrador ya confirmado
+                                GE --> UI : idProcesoEvaluacion existente
+                                note over UI : No se duplica el proceso.
+                            else Confirmación nueva
+                                group Transacción de escritura (EjecutorTransaccional.escribir)
+                                    note over GE
+                                      Bloquear catálogo y candidatos en orden.
+                                      Revalidar disponibilidad y comparar el catálogo
+                                      y los datos de candidatos con el borrador.
+                                    end note
+                                    ref over GE, QDAO : Revalidar disponibilidad (paso 6)
+                                    GE -> PDAO : buscarPorCodigo(codigoPuesto)
+                                    PDAO --> GE : puesto
+                                    GE -> CME : inspeccionar(puesto)
+                                    CME --> GE : Inspeccion
+                                    loop Por cada candidato
+                                        GE -> CDA : buscarPorNroCandidato(nroCandidato)
+                                        CDA --> GE : candidato
+                                    end
+                                    alt Validaciones superadas
+                                        GE -> PE : <<create>> ProcesoEvaluacion(0, ahora, nombre, ahora, null, EN_CURSO, null, puesto)
+                                        GE -> PEDAO : guardar(proceso)
+                                        PEDAO --> GE : void
+                                        GE -> ME : <<create>> ModeloEvaluacion(0, idProceso, ahora, instrucciones, minutos, dias, accesos, preguntas, competencias)
+                                        GE -> MEDAO : guardar(modelo)
+                                        MEDAO --> GE : void
+                                        note over MEDAO : Persistir y sellar el modelo histórico.
+                                        loop Por cada candidato
+                                            GE -> GC : generarInicial(proceso, candidato, hash, cfg, ahora)
+                                            GC -> CUEST : <<create>> Cuestionario(..., hash, ACTIVO, ...)
+                                            GC --> GE : cuestionario
+                                            GE -> QDAO : guardar(cuestionario)
+                                            QDAO --> GE : void
+                                        end
+                                    else Validaciones no superadas
+                                        note over GE : Lanzar ExcepcionNegocio y abortar la transacción.
+                                    end
+                                end
+                                alt Transacción confirmada
+                                    note over GE, B : Registrar idProcesoEvaluacion en borrador.confirmado.
+                                    GE --> UI : idProcesoEvaluacion
+                                else Error de validación o persistencia
+                                    GE --> UI : ExcepcionNegocio / ExcepcionPersistencia
+                                    note over GE, B : En error de persistencia, marcar borrador.incierto.
+                                    UI --> Consultor : informarErrorRegistro()
+                                end
+                            end
+                            deactivate GE
+                        end
+
+                        ' PASOS 14 A 18 - EXPORTACION OPCIONAL
+                        opt Confirmación exitosa
+                            UI --> Consultor : preguntarExportacionExcel()
+                            loop Mientras permanece en la pantalla de exportación y no sale
+                                alt No desea exportar o desea salir
+                                    Consultor -> UI : presionarSalir()
+                                    UI -> UI : descartar(id) y limpiar claves
+                                    note over UI : Permitir descartar aun si venció o ya no existe el borrador.
+                                    UI --> Consultor : volverPantallaPrincipal()
+                                else Desea exportar candidatos y claves
+                                    Consultor -> UI : presionarExportarExcel()
+                                    UI -> UI : validar borrador confirmado, id y vigencia
+                                    alt Borrador vencido o no disponible
+                                        UI --> Consultor : informarExportacionNoDisponible()
+                                        note over UI : La evaluación confirmada permanece guardada; permite salir.
+                                    else Borrador confirmado y vigente
+                                        UI -> EXCEL : exportarClaves(filas, puesto, fecha)
+                                        activate EXCEL
+                                        EXCEL -> EXCEL : generarNombreArchivo(puesto, fecha)
+                                        note right of EXCEL : aaaa-mm-dd-hh-mm-NombreFuncion.xls
+                                        EXCEL -> ARCHIVO : <<create>> ArchivoExcel(nombre, contenido)
+                                        EXCEL --> UI : ArchivoExcel
+                                        deactivate EXCEL
+                                        UI --> Consultor : mostrarSelectorGuardado()
+                                        alt Cancelación del guardado
+                                            Consultor -> UI : cancelarGuardado()
+                                            note over UI : Conservar claves hasta el vencimiento; permitir reintento.
+                                        else Guardado del archivo
+                                            Consultor -> UI : guardarEn(destino)
+                                            alt Selector nativo confirma escritura
+                                                UI -> UI : descartar(id) y limpiar claves
+                                                UI --> Consultor : volverPantallaPrincipal()
+                                            else Descarga convencional del navegador
+                                                UI --> Consultor : informarVerificarDescarga()
+                                                Consultor -> UI : presionarVolverAlMenu()
+                                                UI -> UI : descartar(id) y limpiar claves
+                                                UI --> Consultor : volverPantallaPrincipal()
+                                            end
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+                end
+            end
+        end
+    end
+end
+note over UI, GE
+  Cancelar antes de confirmar no persiste datos. Los errores de red o confirmación
+  incierta no autorizan repetir la evaluación sin comprobar su estado.
+  Los errores de exportación no deshacen una evaluación guardada.
+  La descarga convencional no notifica si el usuario cancela el guardado.
+end note
+deactivate UI
+@enduml

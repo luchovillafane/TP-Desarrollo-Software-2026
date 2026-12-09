@@ -1,0 +1,82 @@
+GRUPO 27 - PASO 6.6 - RESULTADOS ESPERADOS
+Datos ficticios. No es una prueba ejecutada en PostgreSQL.
+
+Cantidades por tabla:
+consultor: 2
+registro_auditoria: 1
+sesion: 0
+empresa: 3
+puesto: 5
+exportacion_resultados: 0
+importacion_candidatos: 0
+detalle_importacion_candidato: 0
+candidato: 20
+solicitud_generacion_ia: 0
+resultado_generacion_ia: 0
+requisito_competencia_puesto: 10
+competencia: 6
+factor: 12
+pregunta: 36
+opcion_respuesta: 3
+item_opcion_respuesta: 15
+ponderacion_pregunta_opcion: 180
+proceso_evaluacion: 8
+cuestionario: 30
+bloque_cuestionario: 48
+pregunta_cuestionario: 192
+respuesta_candidato: 156
+resultado_competencia: 36
+acceso_cuestionario: 48
+resultado_factor: 72
+
+CU028: puesto DEMO-P01, seleccionar solo DEMO EVALUACIÓN 01.
+8 candidatos distintos; 8 filas; 5 completos; 4 aprobados, 1 no aprobado, 3 sin completar.
+Posición | Candidato | Cuestionario | Puntaje | Clasificación
+1 | DEMO-001 | 1 | 9.00 | APROBADO
+2 | DEMO-002 | 2 | 7.50 | APROBADO
+2 | DEMO-003 | 3 | 7.50 | APROBADO
+4 | DEMO-004 | 4 | 6.00 | APROBADO
+- | DEMO-005 | 5 | 6.50 | NO_APROBADO (competencia 2: 4 < mínimo 5)
+- | DEMO-006 | 6 | - | INCOMPLETO
+- | DEMO-007 | 7 | - | SIN_CONTESTAR
+- | DEMO-008 | 8 | - | CANCELADO
+
+CU028: DEMO-P01, TODAS: 14 filas, 13 candidatos distintos, 7 completos, 6 aprobados, 1 no aprobado, 7 sin completar. DEMO-001 figura dos veces.
+CU028: DEMO-P05: puesto sin evaluaciones.
+CU020: nombre ESCUCHA ACTIVA, factor ESCUCHA ACTIVA: 2 preguntas vigentes, 1 eliminada excluida.
+CU021: intentar nombre existente ESCUCHA ACTIVA - DESEMPEÑO en el mismo factor: rechazado.
+CU022: guardar pregunta sin cambiar nombre: permitido si resto válido; duplicar otra pregunta vigente: rechazado.
+CU023: baja lógica conserva ponderaciones; alta posterior con mismo nombre y enunciado de pregunta ya eliminada: permitido si no existe otro vigente.
+CU033: usar servicio simulado o proveedor real configurado posteriormente; no hay respuestas IA precargadas.
+
+Listado base por evaluación (sin posiciones):
+01 | 01 | DEMO-001 | APROBADO | 9
+01 | 02 | DEMO-002 | APROBADO | 7.5
+01 | 03 | DEMO-003 | APROBADO | 7.5
+01 | 04 | DEMO-004 | APROBADO | 6
+01 | 05 | DEMO-005 | NO_APROBADO | 6.5
+01 | 06 | DEMO-006 | INCOMPLETO | -
+01 | 07 | DEMO-007 | SIN_CONTESTAR | -
+01 | 08 | DEMO-008 | CANCELADO | -
+02 | 09 | DEMO-001 | APROBADO | 6
+02 | 10 | DEMO-009 | ACTIVO | -
+02 | 11 | DEMO-010 | EN_PROCESO | -
+02 | 12 | DEMO-011 | APROBADO | 9
+02 | 13 | DEMO-012 | INCOMPLETO | -
+02 | 14 | DEMO-013 | CANCELADO | -
+03 | 15 | DEMO-014 | APROBADO | 9
+03 | 16 | DEMO-015 | APROBADO | 6
+03 | 17 | DEMO-016 | INCOMPLETO | -
+04 | 18 | DEMO-017 | APROBADO | 9
+04 | 19 | DEMO-018 | NO_APROBADO | 4
+04 | 20 | DEMO-019 | SIN_CONTESTAR | -
+05 | 21 | DEMO-020 | APROBADO | 9
+05 | 22 | DEMO-002 | APROBADO | 6
+05 | 23 | DEMO-003 | INCOMPLETO | -
+06 | 24 | DEMO-004 | APROBADO | 9
+06 | 25 | DEMO-005 | NO_APROBADO | 4
+06 | 26 | DEMO-006 | SIN_CONTESTAR | -
+07 | 27 | DEMO-007 | APROBADO | 9
+07 | 28 | DEMO-008 | APROBADO | 6
+08 | 29 | DEMO-014 | APROBADO | 9
+08 | 30 | DEMO-015 | INCOMPLETO | -

@@ -1,0 +1,301 @@
+@startuml
+title CU021 - Dar de Alta Pregunta - Etapa 8 - Grupo 27
+hide footbox
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+<style>
+participant {
+  Padding 20
+}
+</style>
+skinparam BoxPadding 10
+
+actor Consultor
+boundary "UI - Dar de Alta Pregunta" as UI
+control "GestorPreguntas" as GP
+participant "CompetenciaDAO" as CDAO <<DAO>>
+participant "FactorDAO" as FDAO <<DAO>>
+participant "OpcionRespuestaDAO" as ORDAO <<DAO>>
+entity "OpcionRespuesta" as OR
+participant "PreguntaDAO" as PDAO <<DAO>>
+
+note over UI, GP
+    CU021 invocado desde CU020.
+    altasConfirmadas: List<PreguntaGestionDTO> = vacia.
+    CU activo; cada iteracion corresponde a una pregunta nueva.
+    La UI incluye el controlador web como abstraccion de frontera.
+end note
+
+loop Mientras CU021 permanezca activo
+    group Paso 1 - Preparar pantalla de alta
+        note over UI, GP : Ambas listas se solicitan en paralelo.
+        UI -> GP : listarCompetencias()
+        activate GP
+        GP -> CDAO : listarActivas()
+        CDAO --> GP : List<Competencia>
+        GP --> UI : List<CompetenciaGestionDTO>
+        deactivate GP
+
+        UI -> GP : listarOpcionesRespuesta()
+        activate GP
+        GP -> ORDAO : listarActivas()
+        ORDAO --> GP : List<OpcionRespuesta>
+        GP --> UI : List<OpcionRespuestaGestionDTO>
+        deactivate GP
+
+        UI --> Consultor : mostrarPantallaAlta()\nCompetencia | Factor | Nombre Pregunta\nPregunta | Descripcion (opcional) | Opcion Respuesta\nGenerar con IA | Aceptar | Cancelar
+        note over UI : Inicializar formulario de la pregunta actual.\nConservar altasConfirmadas.
+    end
+
+    loop Mientras la pregunta actual no este registrada ni cancelada
+        alt Selecciona o cambia competencia
+            Consultor -> UI : seleccionarCompetencia(codigoCompetencia)
+            UI -> GP : listarFactores(codigoCompetencia)
+            activate GP
+            GP -> CDAO : buscarPorCodigo(codigoCompetencia)
+            CDAO --> GP : competencia
+            alt Competencia inexistente o eliminada
+                GP --> UI : error de validacion
+                UI --> Consultor : informarCompetenciaNoDisponible()\nLimpiar seleccion de factor anterior
+            else Competencia vigente
+                GP -> FDAO : buscarPorCompetencia(competencia)
+                FDAO --> GP : List<Factor>
+                note over GP : Mapear factores vigentes a DTO.
+                GP --> UI : List<FactorGestionDTO>
+                UI --> Consultor : mostrarFactores()\nLimpiar seleccion de factor anterior
+            end
+            deactivate GP
+
+        else Selecciona factor o edita datos
+            Consultor -> UI : seleccionarFactor(codigoFactor)\no ingresarDatosPregunta(nombre, enunciado, descripcion)
+
+        else Selecciona o cambia opcion de respuesta
+            Consultor -> UI : seleccionarOpcionRespuesta(idOpcionRespuesta)
+            UI -> GP : obtenerItemsOpcionRespuesta(idOpcionRespuesta)
+            activate GP
+            GP -> ORDAO : buscarPorId(idOpcionRespuesta)
+            ORDAO --> GP : opcionRespuesta
+            alt Opcion inexistente o eliminada
+                GP --> UI : error de validacion
+                UI --> Consultor : informarOpcionNoDisponible()\nLimpiar opcion y ponderaciones invalidas
+            else Opcion vigente
+                GP -> OR : obtenerItems()
+                OR --> GP : List<ItemOpcionRespuesta>
+                GP --> UI : List<ItemPonderacionDTO>
+                note over UI : Descartar ponderaciones de la opcion anterior.
+                UI --> Consultor : mostrarGrillaPonderaciones()\nOrden y Descripcion: solo lectura\nPonderacion: editable; ordenar por Orden
+            end
+            deactivate GP
+
+        else Edita ponderaciones
+            Consultor -> UI : ingresarPonderaciones()
+
+        else Presiona Generar con IA (1.A.1)
+            Consultor -> UI : presionarGenerarConIA()
+            ref over Consultor, GP
+                CU033 - Generar pregunta con Inteligencia Artificial
+            end ref
+            alt CU033 devuelve datos generados
+                note over UI
+                    Conservar formulario actual hasta validar los datos generados.
+                    Verificar identidad de competencia y factor, ID del resultado,
+                    opcion de respuesta y textos generados.
+                end note
+                UI -> GP : listarCompetencias()
+                activate GP
+                GP -> CDAO : listarActivas()
+                CDAO --> GP : List<Competencia>
+                GP --> UI : List<CompetenciaGestionDTO>
+                deactivate GP
+                UI -> GP : listarOpcionesRespuesta()
+                activate GP
+                GP -> ORDAO : listarActivas()
+                ORDAO --> GP : List<OpcionRespuesta>
+                GP --> UI : List<OpcionRespuestaGestionDTO>
+                deactivate GP
+                UI -> GP : listarFactores(codigoCompetencia)
+                activate GP
+                GP -> CDAO : buscarPorCodigo(codigoCompetencia)
+                CDAO --> GP : competencia
+                alt Competencia inexistente o eliminada
+                    GP --> UI : error de validacion
+                else Competencia vigente
+                    GP -> FDAO : buscarPorCompetencia(competencia)
+                    FDAO --> GP : List<Factor>
+                    GP --> UI : List<FactorGestionDTO>
+                end
+                deactivate GP
+                alt Error o competencia, factor u opcion generados no vigentes
+                    UI --> Consultor : informarDatosIANoValidos()\nConservar formulario actual
+                else Competencia y factor validos
+                    UI -> GP : obtenerItemsOpcionRespuesta(idOpcionRespuesta)
+                    activate GP
+                    GP -> ORDAO : buscarPorId(idOpcionRespuesta)
+                    ORDAO --> GP : opcionRespuesta
+                    alt Opcion inexistente o eliminada
+                        GP --> UI : error de validacion
+                        UI --> Consultor : informarOpcionNoDisponible()\nConservar formulario actual
+                    else Opcion vigente
+                        GP -> OR : obtenerItems()
+                        OR --> GP : List<ItemOpcionRespuesta>
+                        GP --> UI : List<ItemPonderacionDTO>
+                        alt Items invalidos o insuficientes
+                            UI --> Consultor : informarDatosIANoValidos()\nConservar formulario actual
+                        else Items validos y distintos
+                            ref over UI, GP
+                                CU033 - Confirmar incorporacion de la propuesta IA
+                            end ref
+                            alt Incorporacion confirmada
+                                note over UI
+                                    Precargar competencia, factor, nombre, enunciado,
+                                    descripcion y opcion de respuesta.
+                                    Ponderaciones vacias para completar.
+                                end note
+                                UI --> Consultor : mostrarDatosGenerados()\ny grilla de ponderaciones editable
+                                note over UI : Regresar al paso 2; no dar de alta la pregunta todavia.
+                            else Error al confirmar incorporacion
+                                UI --> Consultor : informarErrorIA()\nConservar formulario actual
+                            end
+                        end
+                    end
+                    deactivate GP
+                end
+            else CU033 cancelado o sin resultado
+                UI --> Consultor : conservarFormularioActual()
+                note over UI : El error de conexion se informa en CU033.
+            end
+
+        else Presiona Cancelar (1.A.2)
+            Consultor -> UI : presionarCancelar()
+            note over UI : Descartar solo el formulario actual.\nMarcar CU021 como finalizado.\nNo deshacer altas confirmadas.
+
+        else Presiona Aceptar (Paso 2)
+            Consultor -> UI : presionarAceptar()
+            note over UI : Validar todos los campos antes de enviar.\nNombre <= 100; enunciado y descripcion <= 500 caracteres.\nPonderaciones: 0 a 10, hasta 4 decimales; suma exacta = 10.
+            alt Omisiones (2.A), longitudes invalidas (2.B) o ponderaciones invalidas
+                UI --> Consultor : mostrarErrores(TODOS los campos invalidos)\nsin tapar campos ni botones
+            else Datos y ponderaciones validos en UI
+                UI -> GP : crear(datos: PreguntaAltaDTO)
+                activate GP
+                note over UI, GP
+                    DTO: codigoCompetencia, codigoFactor, nombre,
+                    enunciado, descripcion opcional, idOpcionRespuesta,
+                    ponderaciones: List<ItemPonderacionDTO>.
+                    El gestor revalida los datos recibidos.
+                end note
+
+                GP -> GP : validar datos y ponderaciones del DTO
+                alt Datos invalidos (texto, opcion, items, rango o suma)
+                    GP --> UI : ExcepcionNegocio(VALIDACION)
+                    UI --> Consultor : mostrarErrores()
+                else Datos validos
+                group Transaccion de escritura (EjecutorTransaccional.escribir)
+                GP -> CDAO : buscarPorCodigo(codigoCompetencia)
+                CDAO --> GP : competencia
+                GP -> FDAO : buscarPorCodigo(codigoFactor)
+                FDAO --> GP : factor
+                opt Competencia y factor vigentes y el factor pertenece a la competencia
+                    GP -> FDAO : buscarPorCompetencia(competencia)
+                    FDAO --> GP : List<Factor>
+                end
+                alt Datos invalidos o competencia/factor inexistente, eliminado o incompatible
+                    GP --> UI : error de validacion
+                    UI --> Consultor : mostrarErrores()
+                else Competencia y factor validos y relacionados
+                    GP -> PDAO : existePorNombreEnFactor(factor, nombre)
+                    PDAO --> GP : nombreDuplicado: boolean
+                    GP -> PDAO : existePorEnunciadoEnFactor(factor, enunciado)
+                    PDAO --> GP : enunciadoDuplicado: boolean
+                    alt Nombre y/o enunciado duplicados (2.C)
+                        GP --> UI : error de validacion de duplicidad
+                        UI --> Consultor : mostrarValidacionesNoSuperadas()\nNombre y/o enunciado
+                    else No hay duplicados
+                        GP -> ORDAO : buscarPorId(idOpcionRespuesta)
+                        ORDAO --> GP : opcionRespuesta
+                        alt Opcion inexistente o eliminada
+                            GP --> UI : error de validacion
+                            UI --> Consultor : mostrarErrorOpcionRespuesta()
+                        else Opcion vigente
+                            GP -> OR : obtenerItems()
+                            OR --> GP : List<ItemOpcionRespuesta>
+                            alt Menos de dos items o no coinciden con los pesos validados
+                                GP --> UI : error de validacion
+                                UI --> Consultor : mostrarErrorPonderaciones()
+                            else Cada item de la opcion tiene exactamente una ponderacion
+                                create entity "Pregunta" as P
+                                GP -> P : Pregunta(nombre, enunciado, descripcion,\nfactor, opcionRespuesta)
+                                loop Por cada item de la opcion recuperada
+                                    GP -> P : agregarPonderacion(item, ponderacion)
+                                end
+                                GP -> P : validarPonderaciones()
+                                P --> GP : ponderacionesValidas: boolean
+                                alt Ponderaciones invalidas
+                                    GP --> UI : error de validacion
+                                    UI --> Consultor : mostrarErrorPonderaciones()\nTodas entre 0 y 10; suma exacta = 10
+                                else Ponderaciones validas
+                                    group Paso 3 - Persistencia atomica
+                                        GP -> PDAO : guardar(pregunta)
+                                        alt Fallo al guardar
+                                            PDAO --> GP : error de persistencia
+                                            note over GP, PDAO : Revertir pregunta y ponderaciones.
+                                            GP --> UI : ExcepcionPersistencia
+                                            UI --> Consultor : mostrarErrorRegistro()
+                                        else Escritura SQL realizada
+                                            PDAO --> GP : retorno void
+                                            note over GP, PDAO : El DAO completa el ID generado en la entidad.
+                                            note over GP : Mapear pregunta persistida a PreguntaGestionDTO.
+                                            alt Fallo al confirmar la transaccion
+                                                note over GP : El ejecutor traduce el error de COMMIT; no devuelve exito.
+                                                GP --> UI : ExcepcionPersistencia
+                                                UI --> Consultor : mostrarErrorRegistro()
+                                            else Transaccion confirmada
+                                                GP --> UI : PreguntaGestionDTO
+                                                note over UI : Verificar ID positivo; agregar DTO a altasConfirmadas.\nMarcar pregunta actual como registrada.
+                                            end
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+                end
+                end
+                deactivate GP
+            end
+            note over UI
+                Si el error es de validacion, mantener el formulario y volver al paso 2.
+                Si la confirmacion es incierta (red, sesion o error 5xx), bloquear Aceptar;
+                cancelar y verificar los registros antes de repetir el alta.
+            end note
+        end
+    end
+
+    opt La pregunta actual fue registrada correctamente
+        UI --> Consultor : mostrarMensaje("La Pregunta [Nombre Pregunta]\nse ha creado correctamente. Desea cargar otra?")
+        UI --> Consultor : mostrarBotones(SI, NO)
+        alt El actor elige SI (5.A)
+            Consultor -> UI : presionarSi()
+            note over UI : Mantener CU021 activo. Volver al paso 1.
+        else El actor elige NO (5)
+            Consultor -> UI : presionarNo()
+            note over UI : Marcar CU021 como finalizado.
+        end
+    end
+end
+
+note over UI, GP
+    Salida de CU021: devolver al CU020 altasConfirmadas.
+    Si no hay altas nuevas, conservar la grilla anterior.
+    Si existen altas y no hay busqueda previa, incorporar sus DTO sin busqueda vacia.
+    Los errores del gestor son excepciones, no retornos alternativos del metodo crear.
+end note
+UI --> Consultor : retornarCU020()
+
+note over Consultor, UI
+    Requerimientos especiales de UI:
+    - Shift + Tab retrocede un campo.
+    - Enter y click tienen el mismo efecto sobre un boton.
+    - Ingreso literal siempre en MAYUSCULAS.
+end note
+@enduml

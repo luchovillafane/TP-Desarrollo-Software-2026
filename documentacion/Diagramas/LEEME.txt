@@ -1,0 +1,1 @@
+Anexos A1–A8 de la documentación del sistema. Abrir los SVG en un navegador y ampliar para leer. Los archivos .puml se editan con PlantUML; el .drawio, con diagrams.net.

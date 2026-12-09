@@ -1,0 +1,293 @@
+@startuml
+title CU028 - Emitir Orden de Merito - Etapa 8 - Grupo 27
+hide footbox
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 58
+skinparam shadowing false
+
+actor Consultor as C
+boundary "UI - Orden de Merito" as UI
+control GeneradorReportes as GR
+participant PuestoDAO as PDAO <<DAO>>
+participant ProcesoEvaluacionDAO as PEDAO <<DAO>>
+participant CuestionarioDAO as QDAO <<DAO>>
+participant ResultadoCompetenciaDAO as RDAO <<DAO>>
+participant ModeloEvaluacionDAO as MDAO <<DAO>>
+entity Puesto as P
+entity ResultadoCompetencia as RC
+entity FilaOrdenMerito as FOM
+entity OrdenMerito as OM
+
+note over C, UI
+  Precondicion: consultor autenticado.
+  Shift+Tab retrocede un campo; Enter equivale al click.
+  Ingreso literal siempre en mayusculas.
+  UI incluye el controlador web. Las consultas del gestor
+  se ejecutan mediante EjecutorTransaccional.leerReporte().
+end note
+
+== A. Buscar puestos (pasos 1 a 4) ==
+C -> UI : seleccionarOrdenDeMeritos()
+UI --> C : mostrarFiltrosVacios(codigo, nombre, empresa)
+loop Hasta obtener una grilla con puestos o cancelar
+    alt Cancela (2.A)
+        C -> UI : presionarCancelar()
+        UI --> C : cerrarPantalla()
+        note over C, UI : Fin del CU; no se genera reporte.
+    else Presiona Buscar
+        C -> UI : presionarBuscar(codigo, nombre, empresa)
+        alt Todos los criterios vacios
+            UI --> C : solicitarAlMenosUnCriterio()
+        else Al menos un criterio informado
+            UI -> GR : buscarPuestos(codigo, nombre, empresa)
+            GR -> GR : normal(codigo), normal(nombre), normal(empresa)
+            note right of GR : Validar longitudes: codigo 50, nombre y empresa 150.
+            alt Criterios invalidos
+                GR --> UI : ExcepcionNegocio(VALIDACION)
+                UI --> C : mostrarError()
+            else Criterios validos
+            GR -> PDAO : buscar(codigo, nombre, empresa)
+            PDAO --> GR : List<Puesto>
+            loop Por cada puesto vigente encontrado
+                GR -> QDAO : buscarPorPuesto(puesto)
+                QDAO --> GR : List<Cuestionario>
+                GR -> GR : contarCandidatosDistintos(cuestionarios)
+                GR -> GR : contarEvaluacionesCompletas(cuestionarios)
+                note right of GR
+                  Candidatos distintos por idCandidato.
+                  Cuestionarios COMPLETO distintos por id,
+                  independientemente de la aprobacion.
+                  Armar PuestoOrdenMeritoDTO.
+                end note
+            end
+            GR --> UI : List<PuestoOrdenMeritoDTO>
+            alt Sin coincidencias
+                UI --> C : mostrarGrillaVacia()
+            else Hay coincidencias
+                UI --> C : mostrarGrillaPuestos()
+                note over C, UI
+                  Codigo, nombre, empresa,
+                  candidatos y evaluaciones completas.
+                end note
+            end
+            end
+        end
+    end
+end
+
+opt No cancelo y hay puestos en grilla
+    == B. Elegir puesto y evaluaciones (pasos 5 y 6) ==
+    loop Hasta elegir puesto con evaluaciones
+        C -> UI : seleccionarPuestoYEmitir(idPuesto)
+        UI -> GR : obtenerEvaluaciones(idPuesto)
+        GR -> PDAO : buscarPorId(idPuesto)
+        PDAO --> GR : puesto
+        alt Puesto inexistente o no disponible
+            GR --> UI : error de validacion
+            UI --> C : mostrarErrorYVolverAGrilla()
+        else Puesto valido
+            GR -> PEDAO : buscarPorPuesto(puesto)
+            PEDAO --> GR : List<ProcesoEvaluacion>
+            note right of GR
+              Preparar EvaluacionOrdenMeritoDTO.
+              Cantidad de candidatos distintos por evaluacion:
+              consultar cuestionarios del proceso.
+            end note
+            loop Por cada evaluacion disponible
+                GR -> QDAO : buscarPorProcesos([evaluacion])
+                QDAO --> GR : List<Cuestionario>
+                GR -> GR : contarCandidatosDistintos(cuestionarios)
+            end
+            GR --> UI : List<EvaluacionOrdenMeritoDTO>
+            alt No posee evaluaciones (6.A)
+                UI --> C : mostrarMensaje("El puesto no posee evaluaciones")
+                UI --> C : volverAGrillaDePuestos()
+            else Posee evaluaciones
+                UI --> C : mostrarEvaluacionesConCheckboxes()
+            end
+        end
+    end
+
+    opt Selecciono un puesto con evaluaciones
+        loop Mientras se intenta generar el reporte y no hay exito
+            alt Selecciona TODAS
+                C -> UI : seleccionarTodas()
+                UI -> UI : seleccionarTodosLosIdsDisponibles()
+            else Seleccion individual o multiple
+                C -> UI : seleccionarEvaluaciones(idsEvaluaciones)
+            end
+            C -> UI : presionarGenerarOrdenDeMerito()
+            alt Ninguna evaluacion seleccionada
+                UI --> C : solicitarAlMenosUnaEvaluacion()
+            else Seleccion no vacia
+                == C. Generar y clasificar (paso 7) ==
+                UI -> GR : generarOrdenMerito(idPuesto, idsEvaluaciones)
+                note right of GR
+                  Validar consultor autenticado y sesion activa;
+                  ids positivos y no vacios. Eliminar duplicados.
+                  Ante fallo, devolver ExcepcionNegocio(VALIDACION).
+                end note
+                GR -> PDAO : buscarPorId(idPuesto)
+                PDAO --> GR : puesto
+                alt Puesto inexistente o no disponible
+                    GR --> UI : error de validacion
+                    UI --> C : mostrarError()
+                else Puesto valido
+                    GR -> PEDAO : buscarPorPuesto(puesto)
+                    PEDAO --> GR : evaluacionesDisponibles
+                    GR -> GR : validarEvaluacionesSeleccionadas(idsEvaluaciones, evaluacionesDisponibles)
+                    GR --> GR : seleccionValida : boolean
+                    alt Seleccion invalida
+                        GR --> UI : error de validacion
+                        UI --> C : mostrarErrorYRevisarSeleccion()
+                    else Seleccion valida
+                        note right of GR
+                          Resolver los ids sin duplicados a entidades
+                          de las evaluaciones disponibles del puesto.
+                        end note
+                        loop Por cada evaluacion seleccionada
+                            GR -> MDAO : buscarPorProceso(idProcesoEvaluacion)
+                            MDAO --> GR : ModeloEvaluacion o null
+                            opt Modelo historico disponible
+                                GR -> GR : incorporar modelo al mapa por idProcesoEvaluacion
+                            end
+                        end
+                        GR -> QDAO : buscarPorProcesos(evaluacionesSeleccionadas)
+                        QDAO --> GR : List<Cuestionario>
+                        note over GR, RDAO
+                          Usar resultados persistidos, no recalcular respuestas.
+                          Validar pertenencia al puesto y a la seleccion;
+                          omitir ids de cuestionario repetidos.
+                        end note
+                        loop Por cada cuestionario distinto
+                            alt Estado COMPLETO
+                                GR -> RDAO : buscarPorCuestionario(cuestionario)
+                                RDAO --> GR : List<ResultadoCompetencia>
+                                GR -> FOM : <<create>>(cuestionario, resultados)
+                                note right of FOM
+                                  Validar resultados no vacios, propios
+                                  del cuestionario y sin competencias duplicadas.
+                                end note
+                                loop Por cada resultado de competencia (hasta primer incumplimiento)
+                                    FOM -> RC : determinarAprobacion()
+                                    RC --> FOM : cumpleMinimo : boolean
+                                end
+                                note right of FOM
+                                  APROBADO si cumple todos los minimos;
+                                  si no, NO_APROBADO. Conservar suma de puntajes.
+                                  El promedio se obtiene mediante getPuntajeTotal().
+                                end note
+                            else Estado distinto de COMPLETO
+                                GR -> FOM : <<create>>(cuestionario, listaVacia)
+                                note right of FOM
+                                  SIN_COMPLETAR: conservar estado real,
+                                  inicio, ultimo ingreso y accesos.
+                                  Sin puntaje ni posicion.
+                                end note
+                            end
+                        end
+                        GR -> GR : ordenar filas por estado de cuestionario e id
+                        GR -> OM : <<create>>(puesto, fecha, titulo, filas, historicos)
+                        loop Por cada fila (validacion interna de OrdenMerito)
+                            alt Existe modelo historico del proceso
+                                note right of OM
+                                  Obtener competencias y minimos del modelo.
+                                  Validar identidad y pertenencia del modelo.
+                                end note
+                            else Evaluacion anterior sin modelo
+                                OM -> P : obtenerRequisitosCompetencias()
+                                P --> OM : List<RequisitoCompetenciaPuesto>
+                            end
+                            note right of OM
+                              Exigir requisitos no vacios. Para COMPLETO,
+                              validar conjunto de competencias y minimos
+                              registrados contra los requisitos aplicables.
+                            end note
+                            opt COMPLETO con modelo historico
+                                loop Por cada resultado de competencia
+                                    OM -> OM : validarFactores(resultado, competenciaHistorica)
+                                    OM -> RC : getResultadosFactores()
+                                    RC --> OM : List<ResultadoFactor>
+                                    note right of OM
+                                      Validar factores esperados sin duplicados.
+                                      Comparar promedio con puntaje de competencia;
+                                      tolerancia de 0.0001 por doble redondeo.
+                                    end note
+                                end
+                            end
+                        end
+                        alt Error de consistencia al construir filas o reporte
+                            GR --> UI : ExcepcionNegocio(CONSISTENCIA)
+                            UI --> C : informarImposibilidadDeEmitir()
+                        else Datos consistentes
+                            GR -> OM : agruparPorEstado()
+                            note right of OM
+                              APROBADO, NO_APROBADO y SIN_COMPLETAR;
+                              agrupar no completos por estado real.
+                              Calcular cantidades de filas por grupo.
+                            end note
+                            GR -> OM : ordenarCandidatos()
+                            note right of OM
+                              Solo APROBADO recibe posicion.
+                              Puntaje descendente, empate exacto: 1, 2, 2, 4.
+                              No usar el puntaje redondeado para ordenar.
+                            end note
+                            == D. Preparar y mostrar reporte (paso 7) ==
+                            GR -> GR : prepararOrdenMeritoDTO(ordenMerito, consultor)
+                            note over GR, OM
+                              Encabezado: puesto, empresa, fecha de emision,
+                              consultor del contexto autenticado.
+                              Tres listas de FilaOrdenMeritoDTO.
+                              Cada fila: tipo y nro documento, apellido y nombre,
+                              idCuestionario, idProcesoEvaluacion, nombreEvaluacion,
+                              estado y fechas/accesos segun corresponda.
+                              Mostrar puntaje con dos decimales solo si COMPLETO.
+                              El reporte no se persiste.
+                            end note
+                            GR -> GR : preparar advertencias segun modelos y procesos
+                            note right of GR
+                              Con modelo: minimos historicos.
+                              Sin modelo: minimos registrados y vigentes.
+                              Si se combinan procesos y hay modelos,
+                              orden conjunto orientativo: equivalencia no certificada.
+                            end note
+                            GR -> GR : dto.setAdvertencias(avisos)
+                            GR --> UI : OrdenMeritoDTO
+                            UI --> C : mostrarReporte(tresSecciones)
+                        end
+                    end
+                end
+            end
+        end
+        opt Reporte generado correctamente
+            == E. Imprimir (pasos 8 a 10) ==
+            C -> UI : presionarImprimir()
+            UI -> UI : prepararVistaImprimible(OrdenMeritoDTO)
+            UI -> UI : abrirDialogoImpresionDelNavegador()
+            UI --> C : mostrarDialogoImpresion()
+            alt Confirma impresion
+                C -> UI : confirmarImpresion()
+                note over C, UI
+                  El navegador envia el listado a la impresora seleccionada.
+                  No se presupone confirmacion fisica de impresion.
+                  Fin del CU.
+                end note
+            else Cancela impresion
+                C -> UI : cancelarImpresion()
+                UI --> C : conservarReporteEnPantalla()
+            end
+        end
+    end
+end
+
+note over GR
+  Decisiones de diseño conservadas:
+  media aritmetica de competencias, una fila por cuestionario,
+  empates compartidos (1, 2, 2, 4). No se persiste el reporte.
+  V5: minimos historicos para procesos nuevos; validacion
+  estricta contra requisitos vigentes para procesos anteriores.
+  Las acciones descritas en notas son operaciones internas.
+  Ante inconsistencia o error de persistencia, no emitir reporte parcial.
+end note
+@enduml

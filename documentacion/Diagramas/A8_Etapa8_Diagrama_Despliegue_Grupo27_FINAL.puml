@@ -1,0 +1,84 @@
+@startuml
+title ETAPA 8 - Diagrama de despliegue\nSistema de Gestión de Evaluaciones de Perfiles - Grupo 27
+
+' Evolución del diagrama de Etapa 6: vista del entorno local de entrega.
+' Los paquetes son zonas organizativas; el nodo anfitrión es el equipo físico.
+left to right direction
+skinparam shadowing false
+skinparam linetype polyline
+skinparam nodesep 75
+skinparam ranksep 110
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam ArrowFontSize 12
+skinparam packageStyle rectangle
+skinparam backgroundColor white
+
+node "Equipo anfitrión Windows\nEntorno local de entrega" <<device>> as HOST {
+
+  ' ZONA 1 - CLIENTES
+  package "EQUIPOS CLIENTE (roles locales)" as CLIENTES {
+    node "Navegador web del consultor" <<executionEnvironment>> as WEB_CONS {
+      artifact "Interfaz consultor\nHTML / CSS / JavaScript" as FRONT_CONS
+    }
+
+    node "Navegador web del candidato" <<executionEnvironment>> as WEB_CAND {
+      artifact "Interfaz candidato\nHTML / CSS / JavaScript" as FRONT_CAND
+    }
+    WEB_CONS -[hidden]down-> WEB_CAND
+  }
+
+  ' ZONA 2 - INFRAESTRUCTURA DEL SISTEMA
+  package "INFRAESTRUCTURA DEL SISTEMA" as PROPIOS {
+    node "JVM Java 21" <<executionEnvironment>> as JVM {
+      artifact "gestion-evaluaciones-0.0.1-SNAPSHOT.jar\nSpring Boot / Tomcat embebido\nMigraciones Flyway V1-V5" as APPJAR
+    }
+
+    node "Docker Desktop" <<executionEnvironment>> as DOCKER {
+      node "Contenedor postgres" <<executionEnvironment>> as DB {
+        node "PostgreSQL" <<executionEnvironment>> as PG {
+          artifact "Base evaluaciones\nEsquema V5" as SQL
+        }
+      }
+
+      node "Contenedor ldap" <<executionEnvironment>> as LDAP {
+        artifact "Directorio LDAP de desarrollo" as LDAP_EE
+      }
+      DB -[hidden]down-> LDAP
+    }
+  }
+}
+
+node "Impresora" <<device>> as IMP
+
+' ZONA 3 - SERVICIOS Y SISTEMAS EXTERNOS
+package "SERVICIOS Y SISTEMAS EXTERNOS" as EXTERNOS {
+  node "Infraestructura del\nservicio externo de IA" <<device>> as IA {
+    node "API OpenAI (opcional)" <<executionEnvironment>> as IA_EE
+  }
+
+  node "Gestión de Candidatos y CV\n(sistema externo; archivos CSV)" <<device>> as CV
+  IA -[hidden]down-> CV
+}
+
+' COMUNICACIONES
+WEB_CONS -right- JVM : <<HTTPS>>\nlocalhost:8443
+WEB_CAND -right- JVM : <<HTTPS>>\nlocalhost:8443
+JVM -down- PG : <<JDBC / PostgreSQL>>\n127.0.0.1:5432
+JVM -down- LDAP : <<LDAPS>>\nlocalhost:1636
+JVM .. IA : <<HTTPS>>\nSolo modo REAL
+WEB_CONS -down- IMP : Impresión local o en red
+
+legend bottom
+  **Entorno local de entrega:** consultor y candidato son roles cliente.
+  Los navegadores, Java y Docker comparten el mismo equipo Windows.
+  La aplicación escucha en 127.0.0.1:8443; no se habilita acceso remoto.
+  LDAP de desarrollo representa el directorio de la organización.
+  pgAdmin es auxiliar de administración y no participa en los CU.
+  **IA:** modo SIMULADA por defecto y en el ensayo E8.11.
+  La conexión externa requiere modo REAL, modelo y credencial configurados.
+  **Intercambio con Gestión de Candidatos y CV:** mediante archivos CSV
+  gestionados por el consultor. No se representa conexión directa entre servidores.
+  La impresora representa una salida disponible mediante el navegador.
+endlegend
+@enduml

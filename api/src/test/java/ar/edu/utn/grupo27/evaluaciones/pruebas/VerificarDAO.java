@@ -1,0 +1,110 @@
+package ar.edu.utn.grupo27.evaluaciones.pruebas;
+import ar.edu.utn.grupo27.evaluaciones.dao.*;
+import ar.edu.utn.grupo27.evaluaciones.entidades.*;
+import ar.edu.utn.grupo27.evaluaciones.enumeraciones.*;
+import java.util.*;
+import java.lang.reflect.*;
+
+public class VerificarDAO {
+    static int comprobados;
+    static String tipo(Type t) { return t.getTypeName().replace("ar.edu.utn.grupo27.evaluaciones.entidades.", "").replace("ar.edu.utn.grupo27.evaluaciones.enumeraciones.", "").replace("java.util.", "").replace("java.lang.", ""); }
+    static void verificar(Class<?> dao, String nombre, String retorno, String[] nombres, String[] tipos, Class<?>... parametros) throws Exception {
+        Method m = dao.getDeclaredMethod(nombre, parametros);
+        if (!Modifier.isPublic(m.getModifiers()) || !Modifier.isAbstract(m.getModifiers()) || m.isDefault() || !tipo(m.getGenericReturnType()).equals(retorno)) throw new AssertionError(m);
+        for (int i = 0; i < parametros.length; i++) {
+            if (!tipo(m.getGenericParameterTypes()[i]).equals(tipos[i]) || !m.getParameters()[i].getName().equals(nombres[i])) throw new AssertionError(m + " parametro " + i);
+        }
+        comprobados++;
+    }
+    public static void main(String[] args) throws Exception {
+        if (!ConsultorDAO.class.isInterface() || ConsultorDAO.class.getDeclaredMethods().length != 3) throw new AssertionError("ConsultorDAO");
+        if (!SesionDAO.class.isInterface() || SesionDAO.class.getDeclaredMethods().length != 2) throw new AssertionError("SesionDAO");
+        if (!CandidatoDAO.class.isInterface() || CandidatoDAO.class.getDeclaredMethods().length != 7) throw new AssertionError("CandidatoDAO");
+        if (!ImportacionCandidatosDAO.class.isInterface() || ImportacionCandidatosDAO.class.getDeclaredMethods().length != 1) throw new AssertionError("ImportacionCandidatosDAO");
+        if (!EmpresaDAO.class.isInterface() || EmpresaDAO.class.getDeclaredMethods().length != 4) throw new AssertionError("EmpresaDAO");
+        if (!PuestoDAO.class.isInterface() || PuestoDAO.class.getDeclaredMethods().length != 7) throw new AssertionError("PuestoDAO");
+        if (!CompetenciaDAO.class.isInterface() || CompetenciaDAO.class.getDeclaredMethods().length != 6) throw new AssertionError("CompetenciaDAO");
+        if (!FactorDAO.class.isInterface() || FactorDAO.class.getDeclaredMethods().length != 6) throw new AssertionError("FactorDAO");
+        if (!PreguntaDAO.class.isInterface() || PreguntaDAO.class.getDeclaredMethods().length != 10) throw new AssertionError("PreguntaDAO");
+        if (!OpcionRespuestaDAO.class.isInterface() || OpcionRespuestaDAO.class.getDeclaredMethods().length != 6) throw new AssertionError("OpcionRespuestaDAO");
+        if (!SolicitudGeneracionIADAO.class.isInterface() || SolicitudGeneracionIADAO.class.getDeclaredMethods().length != 2) throw new AssertionError("SolicitudGeneracionIADAO");
+        if (!ResultadoGeneracionIADAO.class.isInterface() || ResultadoGeneracionIADAO.class.getDeclaredMethods().length != 2) throw new AssertionError("ResultadoGeneracionIADAO");
+        if (!ProcesoEvaluacionDAO.class.isInterface() || ProcesoEvaluacionDAO.class.getDeclaredMethods().length != 3) throw new AssertionError("ProcesoEvaluacionDAO");
+        if (!CuestionarioDAO.class.isInterface() || CuestionarioDAO.class.getDeclaredMethods().length != 7) throw new AssertionError("CuestionarioDAO");
+        if (!ResultadoCompetenciaDAO.class.isInterface() || ResultadoCompetenciaDAO.class.getDeclaredMethods().length != 3) throw new AssertionError("ResultadoCompetenciaDAO");
+        if (!ExportacionResultadosDAO.class.isInterface() || ExportacionResultadosDAO.class.getDeclaredMethods().length != 1) throw new AssertionError("ExportacionResultadosDAO");
+        if (!RegistroAuditoriaDAO.class.isInterface() || RegistroAuditoriaDAO.class.getDeclaredMethods().length != 1) throw new AssertionError("RegistroAuditoriaDAO");
+        verificar(ConsultorDAO.class, "buscarPorUsuario", "Consultor", new String[]{"usuario"}, new String[]{"String"}, String.class);
+        verificar(ConsultorDAO.class, "guardar", "void", new String[]{"consultor"}, new String[]{"Consultor"}, Consultor.class);
+        verificar(ConsultorDAO.class, "actualizar", "void", new String[]{"consultor"}, new String[]{"Consultor"}, Consultor.class);
+        verificar(SesionDAO.class, "guardar", "void", new String[]{"sesion"}, new String[]{"Sesion"}, Sesion.class);
+        verificar(SesionDAO.class, "actualizar", "void", new String[]{"sesion"}, new String[]{"Sesion"}, Sesion.class);
+        verificar(CandidatoDAO.class, "buscar", "List<Candidato>", new String[]{"apellido", "nombre", "nroCandidato"}, new String[]{"String", "String", "String"}, String.class, String.class, String.class);
+        verificar(CandidatoDAO.class, "buscarPorNroCandidato", "Candidato", new String[]{"nroCandidato"}, new String[]{"String"}, String.class);
+        verificar(CandidatoDAO.class, "buscarPorDocumento", "Candidato", new String[]{"tipoDoc", "nroDoc"}, new String[]{"TipoDocumento", "String"}, TipoDocumento.class, String.class);
+        verificar(CandidatoDAO.class, "listarActivos", "List<Candidato>", new String[]{}, new String[]{});
+        verificar(CandidatoDAO.class, "guardar", "void", new String[]{"candidato"}, new String[]{"Candidato"}, Candidato.class);
+        verificar(CandidatoDAO.class, "actualizar", "void", new String[]{"candidato"}, new String[]{"Candidato"}, Candidato.class);
+        verificar(CandidatoDAO.class, "eliminar", "void", new String[]{"candidato"}, new String[]{"Candidato"}, Candidato.class);
+        verificar(ImportacionCandidatosDAO.class, "guardar", "void", new String[]{"importacion"}, new String[]{"ImportacionCandidatos"}, ImportacionCandidatos.class);
+        verificar(EmpresaDAO.class, "buscarPorNombre", "Empresa", new String[]{"nombre"}, new String[]{"String"}, String.class);
+        verificar(EmpresaDAO.class, "listar", "List<Empresa>", new String[]{}, new String[]{});
+        verificar(EmpresaDAO.class, "guardar", "void", new String[]{"empresa"}, new String[]{"Empresa"}, Empresa.class);
+        verificar(EmpresaDAO.class, "actualizar", "void", new String[]{"empresa"}, new String[]{"Empresa"}, Empresa.class);
+        verificar(PuestoDAO.class, "buscar", "List<Puesto>", new String[]{"codigo", "nombre", "empresa"}, new String[]{"String", "String", "String"}, String.class, String.class, String.class);
+        verificar(PuestoDAO.class, "buscarPorCodigo", "Puesto", new String[]{"codigo"}, new String[]{"String"}, String.class);
+        verificar(PuestoDAO.class, "buscarPorId", "Puesto", new String[]{"idPuesto"}, new String[]{"int"}, int.class);
+        verificar(PuestoDAO.class, "listarActivos", "List<Puesto>", new String[]{}, new String[]{});
+        verificar(PuestoDAO.class, "guardar", "void", new String[]{"puesto"}, new String[]{"Puesto"}, Puesto.class);
+        verificar(PuestoDAO.class, "actualizar", "void", new String[]{"puesto"}, new String[]{"Puesto"}, Puesto.class);
+        verificar(PuestoDAO.class, "eliminar", "void", new String[]{"puesto"}, new String[]{"Puesto"}, Puesto.class);
+        verificar(CompetenciaDAO.class, "buscarPorNombre", "List<Competencia>", new String[]{"nombre"}, new String[]{"String"}, String.class);
+        verificar(CompetenciaDAO.class, "buscarPorCodigo", "Competencia", new String[]{"codigo"}, new String[]{"String"}, String.class);
+        verificar(CompetenciaDAO.class, "listarActivas", "List<Competencia>", new String[]{}, new String[]{});
+        verificar(CompetenciaDAO.class, "guardar", "void", new String[]{"competencia"}, new String[]{"Competencia"}, Competencia.class);
+        verificar(CompetenciaDAO.class, "actualizar", "void", new String[]{"competencia"}, new String[]{"Competencia"}, Competencia.class);
+        verificar(CompetenciaDAO.class, "eliminar", "void", new String[]{"competencia"}, new String[]{"Competencia"}, Competencia.class);
+        verificar(FactorDAO.class, "buscar", "List<Factor>", new String[]{"nombreCompetencia", "nombreFactor"}, new String[]{"String", "String"}, String.class, String.class);
+        verificar(FactorDAO.class, "buscarPorCompetencia", "List<Factor>", new String[]{"competencia"}, new String[]{"Competencia"}, Competencia.class);
+        verificar(FactorDAO.class, "buscarPorCodigo", "Factor", new String[]{"codigo"}, new String[]{"String"}, String.class);
+        verificar(FactorDAO.class, "guardar", "void", new String[]{"factor"}, new String[]{"Factor"}, Factor.class);
+        verificar(FactorDAO.class, "actualizar", "void", new String[]{"factor"}, new String[]{"Factor"}, Factor.class);
+        verificar(FactorDAO.class, "eliminar", "void", new String[]{"factor"}, new String[]{"Factor"}, Factor.class);
+        verificar(PreguntaDAO.class, "buscar", "List<Pregunta>", new String[]{"competencia", "factor", "nombrePregunta"}, new String[]{"String", "String", "String"}, String.class, String.class, String.class);
+        verificar(PreguntaDAO.class, "buscarPorId", "Pregunta", new String[]{"idPregunta"}, new String[]{"int"}, int.class);
+        verificar(PreguntaDAO.class, "buscarPorFactor", "List<Pregunta>", new String[]{"factor"}, new String[]{"Factor"}, Factor.class);
+        verificar(PreguntaDAO.class, "existePorNombreEnFactor", "boolean", new String[]{"factor", "nombre"}, new String[]{"Factor", "String"}, Factor.class, String.class);
+        verificar(PreguntaDAO.class, "existePorEnunciadoEnFactor", "boolean", new String[]{"factor", "enunciado"}, new String[]{"Factor", "String"}, Factor.class, String.class);
+        verificar(PreguntaDAO.class, "existeOtroPorNombreEnFactor", "boolean", new String[]{"factor", "nombre", "idPregunta"}, new String[]{"Factor", "String", "int"}, Factor.class, String.class, int.class);
+        verificar(PreguntaDAO.class, "existeOtroPorEnunciadoEnFactor", "boolean", new String[]{"factor", "enunciado", "idPregunta"}, new String[]{"Factor", "String", "int"}, Factor.class, String.class, int.class);
+        verificar(PreguntaDAO.class, "guardar", "void", new String[]{"pregunta"}, new String[]{"Pregunta"}, Pregunta.class);
+        verificar(PreguntaDAO.class, "actualizar", "void", new String[]{"pregunta"}, new String[]{"Pregunta"}, Pregunta.class);
+        verificar(PreguntaDAO.class, "eliminar", "void", new String[]{"pregunta"}, new String[]{"Pregunta"}, Pregunta.class);
+        verificar(OpcionRespuestaDAO.class, "buscarPorNombre", "List<OpcionRespuesta>", new String[]{"nombre"}, new String[]{"String"}, String.class);
+        verificar(OpcionRespuestaDAO.class, "buscarPorId", "OpcionRespuesta", new String[]{"idOpcionRespuesta"}, new String[]{"int"}, int.class);
+        verificar(OpcionRespuestaDAO.class, "listarActivas", "List<OpcionRespuesta>", new String[]{}, new String[]{});
+        verificar(OpcionRespuestaDAO.class, "guardar", "void", new String[]{"opcion"}, new String[]{"OpcionRespuesta"}, OpcionRespuesta.class);
+        verificar(OpcionRespuestaDAO.class, "actualizar", "void", new String[]{"opcion"}, new String[]{"OpcionRespuesta"}, OpcionRespuesta.class);
+        verificar(OpcionRespuestaDAO.class, "eliminar", "void", new String[]{"opcion"}, new String[]{"OpcionRespuesta"}, OpcionRespuesta.class);
+        verificar(SolicitudGeneracionIADAO.class, "guardar", "void", new String[]{"solicitud"}, new String[]{"SolicitudGeneracionIA"}, SolicitudGeneracionIA.class);
+        verificar(SolicitudGeneracionIADAO.class, "actualizar", "void", new String[]{"solicitud"}, new String[]{"SolicitudGeneracionIA"}, SolicitudGeneracionIA.class);
+        verificar(ResultadoGeneracionIADAO.class, "guardar", "void", new String[]{"resultado"}, new String[]{"ResultadoGeneracionIA"}, ResultadoGeneracionIA.class);
+        verificar(ResultadoGeneracionIADAO.class, "actualizar", "void", new String[]{"resultado"}, new String[]{"ResultadoGeneracionIA"}, ResultadoGeneracionIA.class);
+        verificar(ProcesoEvaluacionDAO.class, "buscarPorPuesto", "List<ProcesoEvaluacion>", new String[]{"puesto"}, new String[]{"Puesto"}, Puesto.class);
+        verificar(ProcesoEvaluacionDAO.class, "guardar", "void", new String[]{"proceso"}, new String[]{"ProcesoEvaluacion"}, ProcesoEvaluacion.class);
+        verificar(ProcesoEvaluacionDAO.class, "actualizar", "void", new String[]{"proceso"}, new String[]{"ProcesoEvaluacion"}, ProcesoEvaluacion.class);
+        verificar(CuestionarioDAO.class, "buscarPorId", "Cuestionario", new String[]{"idCuestionario"}, new String[]{"int"}, int.class);
+        verificar(CuestionarioDAO.class, "buscarActivoOEnProcesoPorCandidato", "Cuestionario", new String[]{"candidato"}, new String[]{"Candidato"}, Candidato.class);
+        verificar(CuestionarioDAO.class, "buscarPorCandidato", "List<Cuestionario>", new String[]{"candidato"}, new String[]{"Candidato"}, Candidato.class);
+        verificar(CuestionarioDAO.class, "buscarPorPuesto", "List<Cuestionario>", new String[]{"puesto"}, new String[]{"Puesto"}, Puesto.class);
+        verificar(CuestionarioDAO.class, "buscarPorProcesos", "List<Cuestionario>", new String[]{"evaluaciones"}, new String[]{"List<ProcesoEvaluacion>"}, List.class);
+        verificar(CuestionarioDAO.class, "guardar", "void", new String[]{"cuestionario"}, new String[]{"Cuestionario"}, Cuestionario.class);
+        verificar(CuestionarioDAO.class, "actualizar", "void", new String[]{"cuestionario"}, new String[]{"Cuestionario"}, Cuestionario.class);
+        verificar(ResultadoCompetenciaDAO.class, "buscarPorCuestionario", "List<ResultadoCompetencia>", new String[]{"cuestionario"}, new String[]{"Cuestionario"}, Cuestionario.class);
+        verificar(ResultadoCompetenciaDAO.class, "guardar", "void", new String[]{"resultado"}, new String[]{"ResultadoCompetencia"}, ResultadoCompetencia.class);
+        verificar(ResultadoCompetenciaDAO.class, "actualizar", "void", new String[]{"resultado"}, new String[]{"ResultadoCompetencia"}, ResultadoCompetencia.class);
+        verificar(ExportacionResultadosDAO.class, "guardar", "void", new String[]{"exportacion"}, new String[]{"ExportacionResultados"}, ExportacionResultados.class);
+        verificar(RegistroAuditoriaDAO.class, "guardar", "void", new String[]{"registro"}, new String[]{"RegistroAuditoria"}, RegistroAuditoria.class);
+        System.out.println("OK: 17 interfaces; " + comprobados + "/71 firmas UML verificadas.");
+    }
+}
