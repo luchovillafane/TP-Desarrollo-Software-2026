@@ -7,6 +7,7 @@ import ar.edu.utn.grupo27.evaluaciones.entidades.*;
 import ar.edu.utn.grupo27.evaluaciones.enumeraciones.*;
 import ar.edu.utn.grupo27.evaluaciones.excepciones.*;
 import ar.edu.utn.grupo27.evaluaciones.servicios.LectorCsvCandidatos;
+import ar.edu.utn.grupo27.evaluaciones.servicios.ArchivoImportable;
 import java.time.*;
 import java.util.*;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,10 @@ public class GestorImportacionCandidatos {
     public GestorImportacionCandidatos(CandidatoDAO candidatos, ImportacionCandidatosDAO importaciones,
                                       LectorCsvCandidatos lector, EjecutorTransaccional tx) {
         this.candidatos = candidatos; this.importaciones = importaciones; this.lector = lector; this.tx = tx;
+    }
+    public ImportacionCandidatosDTO importar(ArchivoImportable archivo) {
+        Objects.requireNonNull(archivo);
+        return importar(archivo.nombre(), archivo.contenido());
     }
     public ImportacionCandidatosDTO importar(String nombreArchivo, byte[] contenido) {
         String nombre = nombreArchivo == null ? "" : nombreArchivo.replace('\\', '/');

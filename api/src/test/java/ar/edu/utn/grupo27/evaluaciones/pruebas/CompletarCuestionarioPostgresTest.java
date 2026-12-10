@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @EnabledIfEnvironmentVariable(named="G27_RUN_E8_DB_TESTS",matches="true")
 class CompletarCuestionarioPostgresTest {
     @Configuration(proxyBeanMethods=false)
-    @Import({PersistenciaPostgresTest.Config.class,GestorEvaluaciones.class,ConstructorModeloEvaluacion.class,GeneradorCuestionarios.class,ServicioClavesAcceso.class,ServicioConfiguracion.class,GestorCuestionarios.class,GeneradorReportes.class})
+    @Import({PersistenciaPostgresTest.Config.class,GestorEvaluaciones.class,ConstructorModeloEvaluacion.class,GeneradorCuestionarios.class,ServicioClavesAcceso.class,ServicioConfiguracion.class,GestorCuestionarios.class,SelectorPreguntasAleatorias.class,GeneradorReportes.class})
     static class Config {}
     @Autowired JdbcTemplate jdbc;@Autowired GestorEvaluaciones evaluaciones;@Autowired GestorCuestionarios gestor;@Autowired GeneradorReportes reportes;@Autowired ar.edu.utn.grupo27.evaluaciones.dao.ConsultorDAO consultores;
     private int cuenta(String sql,Object... args){return jdbc.queryForObject(sql,Integer.class,args);}

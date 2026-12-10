@@ -3,7 +3,6 @@ package ar.edu.utn.grupo27.evaluaciones.controladores;
 import ar.edu.utn.grupo27.evaluaciones.dto.ImportacionCandidatosDTO;
 import ar.edu.utn.grupo27.evaluaciones.excepciones.*;
 import ar.edu.utn.grupo27.evaluaciones.gestores.GestorImportacionCandidatos;
-import java.io.IOException;
 import java.util.List;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -19,9 +18,8 @@ public class CandidatosController {
     public CandidatosController(GestorImportacionCandidatos gestor) { this.gestor = gestor; }
     @PostMapping(value="/importar", consumes=MediaType.MULTIPART_FORM_DATA_VALUE, produces=MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ImportacionCandidatosDTO> importar(@RequestParam("archivo") MultipartFile archivo) {
-        try { return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-            .body(gestor.importar(archivo.getOriginalFilename(), archivo.getBytes())); }
-        catch (IOException e) { throw new ExcepcionNegocio(CodigoError.VALIDACION, List.of(new ErrorCampo("archivo", "No se pudo leer el archivo."))); }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(gestor.importar(new AdaptadorArchivoMultipart(archivo)));
     }
     public record ErrorRespuesta(String codigo, String mensaje, List<ErrorCampo> errores) {}
     @ExceptionHandler(ExcepcionNegocio.class)

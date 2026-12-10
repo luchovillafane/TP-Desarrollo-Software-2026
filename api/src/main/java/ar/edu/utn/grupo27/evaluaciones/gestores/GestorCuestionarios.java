@@ -11,8 +11,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class GestorCuestionarios {
     private final EjecucionCuestionarioDAO dao;private final ModeloEvaluacionDAO modelos;private final ResultadoCompetenciaDAO resultados;private final EjecutorTransaccional tx;
-    private final SelectorPreguntasAleatorias selector=new SelectorPreguntasAleatorias();private final CalculadorResultados calculador=new CalculadorResultados();
-    public GestorCuestionarios(EjecucionCuestionarioDAO dao,ModeloEvaluacionDAO modelos,ResultadoCompetenciaDAO resultados,EjecutorTransaccional tx){this.dao=dao;this.modelos=modelos;this.resultados=resultados;this.tx=tx;}
+    private final EstrategiaSeleccionPreguntas selector;private final CalculadorResultados calculador=new CalculadorResultados();
+    public GestorCuestionarios(EjecucionCuestionarioDAO dao,ModeloEvaluacionDAO modelos,ResultadoCompetenciaDAO resultados,EjecutorTransaccional tx,EstrategiaSeleccionPreguntas selector){this.dao=dao;this.modelos=modelos;this.resultados=resultados;this.tx=tx;this.selector=Objects.requireNonNull(selector);}
     // DTO exclusivos de candidato: sin pesos, claves, resultados ni datos de otros candidatos.
     public record Item(int id,String descripcion){}
     public record Pregunta(int id,String enunciado,List<Item> items,Integer seleccion){}
