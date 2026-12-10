@@ -244,3 +244,24 @@
     padding: 20px;
   }
 }
+
+@media print {
+  .header,
+  .footer {
+    display: none;
+  }
+
+  .pagina {
+    background: #ffffff;
+  }
+
+  .main {
+    width: 100%;
+    margin: 0;
+  }
+
+  .panel {
+    border: none;
+    padding: 0;
+  }
+}
