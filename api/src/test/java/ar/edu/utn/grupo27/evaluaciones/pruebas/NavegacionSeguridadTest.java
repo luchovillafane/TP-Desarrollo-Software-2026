@@ -150,4 +150,46 @@ class NavegacionSeguridadTest {
         var consultor=ingresar(sesionNegocio());
         mvc.perform(post("/api/cuestionario/estado").secure(true).session(consultor).with(csrf())).andExpect(status().isForbidden());
     }
+    @Test void apiConsultorTokenRealSesionYLogout() throws Exception {
+        var inicio=mvc.perform(get("/api/auth/csrf").secure(true).accept("application/json"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.headerName").value("X-CSRF-TOKEN")).andReturn();
+        var token=new com.fasterxml.jackson.databind.ObjectMapper().readTree(inicio.getResponse().getContentAsString()).get("token").asText();
+        var previa=(MockHttpSession)inicio.getRequest().getSession(false);
+        assertNotNull(previa);
+        var negocio=sesionNegocio();
+        when(servicio.autenticarConsultor("CONSULTOR","ClavePrueba")).thenReturn(negocio);
+        var login=mvc.perform(post("/login").secure(true).session(previa).accept("application/json")
+                .header("X-CSRF-TOKEN",token).param("usuario","CONSULTOR").param("contrasenia","ClavePrueba"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.rol").value("CONSULTOR")).andReturn();
+        var sesion=(MockHttpSession)login.getRequest().getSession(false);
+        mvc.perform(get("/api/auth/sesion").secure(true).session(sesion).accept("application/json"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.rol").value("CONSULTOR"));
+        var nuevo=mvc.perform(get("/api/auth/csrf").secure(true).session(sesion).accept("application/json"))
+            .andExpect(status().isOk()).andReturn();
+        var tokenNuevo=new com.fasterxml.jackson.databind.ObjectMapper().readTree(nuevo.getResponse().getContentAsString()).get("token").asText();
+        mvc.perform(post("/logout").secure(true).session(sesion).accept("application/json").header("X-CSRF-TOKEN",tokenNuevo))
+            .andExpect(status().isNoContent());
+        assertTrue(sesion.isInvalid());verify(servicio).cerrarSesion(negocio);
+        mvc.perform(get("/api/auth/sesion").secure(true).accept("application/json")).andExpect(status().isUnauthorized());
+    }
+    @Test void apiCandidatoSoloRolCandidato() throws Exception {
+        when(candidatos.autenticarCandidato("DNI","99000001","DEMO1001")).thenReturn(new PrincipalCandidato(21,31));
+        var login=mvc.perform(post("/login-candidato").secure(true).accept("application/json").with(csrf())
+            .param("tipoDocumento","DNI").param("nroDocumento","99000001").param("clave","DEMO1001"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.rol").value("CANDIDATO")).andReturn();
+        var sesion=(MockHttpSession)login.getRequest().getSession(false);
+        mvc.perform(get("/api/auth/sesion").secure(true).session(sesion).accept("application/json"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.rol").value("CANDIDATO"));
+        mvc.perform(get("/api/preguntas").secure(true).session(sesion).accept("application/json"))
+            .andExpect(status().isForbidden());
+        verifyNoInteractions(preguntas,servicio);
+    }
+    @Test void apiCredencialesInvalidasYCsrfObligatorio() throws Exception {
+        mvc.perform(post("/login").secure(true).accept("application/json").param("usuario","CONSULTOR").param("contrasenia","x"))
+            .andExpect(status().isForbidden());
+        verifyNoInteractions(servicio);
+        when(servicio.autenticarConsultor("CONSULTOR","x")).thenThrow(new BadCredentialsException("invalido"));
+        mvc.perform(post("/login").secure(true).accept("application/json").with(csrf()).param("usuario","CONSULTOR").param("contrasenia","x"))
+            .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.codigo").value("CREDENCIALES"));
+    }
 }

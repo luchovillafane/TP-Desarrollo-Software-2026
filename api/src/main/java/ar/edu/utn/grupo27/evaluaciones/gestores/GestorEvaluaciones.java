@@ -53,7 +53,7 @@ public class GestorEvaluaciones {
             var cs=ns.stream().map(this::candidato).toList();
             for(int i=0;i<cs.size();i++){var c=cs.get(i);var f=b.filas.get(i);if(!c.getNombre().equals(f.getNombre())||!c.getApellido().equals(f.getApellido())||c.getTipoDocumento()!=f.getTipoDocumento()||!c.getNroDocumento().equals(f.getNroDocumento()))throw error("candidatos","Los datos de un candidato cambiaron. Prepará nuevamente.");}
             var ahora=OffsetDateTime.now(ZoneOffset.UTC);var proceso=new ProcesoEvaluacion(0,ahora,"EVALUACIÓN "+ahora.toLocalDate()+" "+b.id.toString().substring(0,8).toUpperCase(Locale.ROOT),ahora,null,EstadoProcesoEvaluacion.EN_CURSO,null,p);
-            procesos.guardar(proceso);var cfg=b.cfg;modelos.guardar(new ModeloEvaluacion(0,proceso.getIdProcesoEvaluacion(),ahora,cfg.instrucciones(),cfg.minutos(),cfg.dias(),cfg.accesos(),cfg.preguntas(),m.competencias()));
+            procesos.guardar(proceso);var cfg=b.cfg;modelos.guardar(new ModeloEvaluacionBuilder(proceso.getIdProcesoEvaluacion(),ahora).configurar(cfg).agregarCompetencias(m.competencias()).construir());
             for(int i=0;i<cs.size();i++)cuestionarios.guardar(generador.generarInicial(proceso,cs.get(i),b.hashes.get(i),cfg,ahora));
             return proceso.getIdProcesoEvaluacion();
         });b.confirmado=id;return id;}catch(ExcepcionPersistencia e){b.incierto=true;throw e;}
