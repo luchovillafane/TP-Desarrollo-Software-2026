@@ -5,6 +5,7 @@ import ar.edu.utn.grupo27.evaluaciones.configuracion.PrincipalCandidato;
 import ar.edu.utn.grupo27.evaluaciones.servicios.ServicioAutenticacionCandidato;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.util.Map;
 import java.nio.charset.StandardCharsets;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.CacheControl;
@@ -14,10 +15,27 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.util.HtmlUtils;
 
 @Controller
 public class AutenticacionController {
+    @GetMapping("/api/auth/csrf") @ResponseBody
+    public ResponseEntity<Map<String,String>> csrf(CsrfToken csrf) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of(
+            "headerName",csrf.getHeaderName(),"parameterName",csrf.getParameterName(),"token",csrf.getToken()));
+    }
+    @GetMapping("/api/auth/sesion") @ResponseBody
+    public ResponseEntity<Map<String,String>> sesion(Authentication auth) {
+        if(auth.getPrincipal() instanceof PrincipalConsultor p) {
+            var c=p.sesion().getConsultor();
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of(
+                "rol","CONSULTOR","usuario",p.getName(),"nombre",c.getNombre()+" "+c.getApellido()));
+        }
+        if(auth.getPrincipal() instanceof PrincipalCandidato)
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("rol","CANDIDATO"));
+        return ResponseEntity.status(401).cacheControl(CacheControl.noStore()).build();
+    }
     @GetMapping("/") public String raiz(Authentication auth) { return auth!=null && auth.getPrincipal() instanceof PrincipalCandidato ? "redirect:/cuestionario" : "redirect:/inicio"; }
 
     @GetMapping(value="/login", produces="text/html;charset=UTF-8")
