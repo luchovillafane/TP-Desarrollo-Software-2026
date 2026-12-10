@@ -1,0 +1,213 @@
+.subtitulo {
+  font-size: 20px;
+  line-height: 1.3;
+  margin: 0 0 12px;
+  color: #182a3c;
+}
+
+.filtros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.tablaWrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 14px;
+  border: 1px solid #d6e0e8;
+  border-radius: 8px;
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  background: #ffffff;
+  font-size: 14px;
+}
+
+.tabla th,
+.tabla td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #e6edf3;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.tabla thead th {
+  background: #eef3f7;
+  color: #182a3c;
+  font-weight: 700;
+}
+
+.tabla tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.filaSeleccionable {
+  cursor: pointer;
+}
+
+.filaSeleccionable:hover {
+  background: #f5f9fc;
+}
+
+.filaActiva {
+  background: #eaf4fa;
+}
+
+.controlSel {
+  width: 16px;
+  height: 16px;
+  accent-color: #17638a;
+  cursor: pointer;
+}
+
+.barraTodas {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  margin: 8px 0 4px;
+  cursor: pointer;
+}
+
+.cabeceraReporte {
+  border: 1px solid #d6e0e8;
+  border-radius: 10px;
+  background: #f7fafc;
+  padding: 18px 20px;
+  margin-bottom: 18px;
+}
+
+.metaGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px 18px;
+  margin: 10px 0 14px;
+}
+
+.metaItem small {
+  display: block;
+  font-size: 12px;
+  color: #526579;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.metaItem strong {
+  color: #182a3c;
+  font-size: 15px;
+}
+
+.evaluacionesIncluidas {
+  margin: 0;
+  font-size: 14px;
+  color: #364b60;
+}
+
+.resumenContadores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0 0;
+}
+
+.badgeAprobados,
+.badgeNoAprobados,
+.badgeSinCompletar {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.badgeAprobados {
+  background: #e9f7f0;
+  color: #19724e;
+  border: 1px solid #b5e0c9;
+}
+
+.badgeNoAprobados {
+  background: #fdf2f3;
+  color: #b42332;
+  border: 1px solid #eabcc1;
+}
+
+.badgeSinCompletar {
+  background: #eef3f7;
+  color: #364b60;
+  border: 1px solid #c9d6e2;
+}
+
+.advertencias {
+  padding: 14px 16px;
+  border-radius: 8px;
+  border: 1px solid #d9a441;
+  background: #fff9eb;
+  color: #6b4a06;
+  margin: 16px 0;
+}
+
+.advertencias strong {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.advertencias ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.grupoReporte {
+  margin-top: 24px;
+}
+
+.tituloGrupo {
+  font-size: 18px;
+  margin: 0 0 8px;
+  color: #142b43;
+}
+
+.subtituloEstado {
+  font-size: 15px;
+  margin: 14px 0 6px;
+  color: #364b60;
+}
+
+.numDerecha {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.posicion {
+  font-weight: 700;
+  color: #144d6b;
+  font-variant-numeric: tabular-nums;
+}
+
+.noImprimir {
+  display: flex;
+}
+
+@media print {
+  .noImprimir {
+    display: none !important;
+  }
+
+  .tablaWrap {
+    overflow: visible;
+    border-color: #999999;
+  }
+
+  .cabeceraReporte {
+    background: #ffffff;
+    border-color: #999999;
+  }
+
+  .grupoReporte {
+    break-inside: avoid-page;
+  }
+}
