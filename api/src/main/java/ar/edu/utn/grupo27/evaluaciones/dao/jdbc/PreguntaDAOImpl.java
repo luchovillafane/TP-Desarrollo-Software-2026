@@ -20,7 +20,7 @@ public class PreguntaDAOImpl extends JdbcBase implements PreguntaDAO {
     private static final String VIGENTES="SELECT p.* FROM pregunta p JOIN factor f ON f.id_factor=p.id_factor JOIN competencia c ON c.id_competencia=f.id_competencia WHERE NOT p.eliminado AND NOT f.eliminado AND NOT c.eliminado";
     @Override public List<Pregunta> buscar(String competencia,String factor,String nombrePregunta) {
         if(sinCriterios(competencia,factor,nombrePregunta)) throw new IllegalArgumentException("Informar al menos un criterio");
-        return jdbc.query(VIGENTES+" AND c.nombre ILIKE ? ESCAPE '!' AND f.nombre ILIKE ? ESCAPE '!' AND p.nombre ILIKE ? ESCAPE '!' ORDER BY c.nombre,f.nombre,p.nombre,p.id_pregunta",(filaJdbc, numeroFilaJdbc) -> leer.pregunta(filaJdbc, numeroFilaJdbc),patron(competencia),patron(factor),patron(nombrePregunta));
+        return jdbc.query(VIGENTES+" AND (c.nombre ILIKE ? ESCAPE '!' OR c.codigo ILIKE ? ESCAPE '!') AND (f.nombre ILIKE ? ESCAPE '!' OR f.codigo ILIKE ? ESCAPE '!') AND p.nombre ILIKE ? ESCAPE '!' ORDER BY c.nombre,f.nombre,p.nombre,p.id_pregunta",(filaJdbc, numeroFilaJdbc) -> leer.pregunta(filaJdbc, numeroFilaJdbc),patron(competencia),patron(competencia),patron(factor),patron(factor),patron(nombrePregunta));
     }
     @Override public Pregunta buscarPorId(int idPregunta) { return uno(jdbc.query(VIGENTES+" AND p.id_pregunta=?",(filaJdbc, numeroFilaJdbc) -> leer.pregunta(filaJdbc, numeroFilaJdbc),id(idPregunta))); }
     @Override public List<Pregunta> buscarPorFactor(Factor f) { return jdbc.query(VIGENTES+" AND p.id_factor=? ORDER BY p.nombre,p.id_pregunta",(filaJdbc, numeroFilaJdbc) -> leer.pregunta(filaJdbc, numeroFilaJdbc),id(f.getIdFactor())); }

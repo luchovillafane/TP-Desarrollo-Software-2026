@@ -21,13 +21,18 @@ class CambiosQuirurgicosEtapa8Test {
     @SuppressWarnings("unchecked")
     void preguntaDaoExcluyeFactorYCompetenciaEliminados() {
         var jdbc = mock(JdbcTemplate.class);
-        when(jdbc.query(anyString(), any(RowMapper.class), any(), any(), any())).thenReturn(List.of());
+        when(jdbc.query(anyString(), any(RowMapper.class), any(), any(), any(), any(), any())).thenReturn(List.of());
         when(jdbc.query(anyString(), any(RowMapper.class), anyInt())).thenReturn(List.of());
         var dao = new PreguntaDAOImpl(jdbc);
 
-        dao.buscar("COMUNICACION", "", "");
+        dao.buscar("COMUNICACION", "F01", "PREGUNTA");
         var sqlBuscar = ArgumentCaptor.forClass(String.class);
-        verify(jdbc).query(sqlBuscar.capture(), any(RowMapper.class), any(), any(), any());
+        verify(jdbc).query(sqlBuscar.capture(), any(RowMapper.class),
+                eq("%COMUNICACION%"), eq("%COMUNICACION%"),
+                eq("%F01%"), eq("%F01%"), eq("%PREGUNTA%"));
+        assertTrue(sqlBuscar.getValue().contains("(c.nombre ILIKE ? ESCAPE '!' OR c.codigo ILIKE ? ESCAPE '!')"));
+        assertTrue(sqlBuscar.getValue().contains("(f.nombre ILIKE ? ESCAPE '!' OR f.codigo ILIKE ? ESCAPE '!')"));
+        assertTrue(sqlBuscar.getValue().contains("p.nombre ILIKE ? ESCAPE '!'"));
         assertTrue(sqlBuscar.getValue().contains("NOT p.eliminado"));
         assertTrue(sqlBuscar.getValue().contains("NOT f.eliminado"));
         assertTrue(sqlBuscar.getValue().contains("NOT c.eliminado"));
