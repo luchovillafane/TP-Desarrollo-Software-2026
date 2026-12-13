@@ -1,0 +1,59 @@
+@startuml
+title A8 - Diagrama de despliegue DESO 2026\nSistema de Gestión de Evaluaciones de Perfiles - Grupo 27
+left to right direction
+skinparam shadowing false
+skinparam linetype polyline
+skinparam nodesep 85
+skinparam ranksep 110
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam packageStyle rectangle
+skinparam backgroundColor white
+
+node "Equipo anfitrión Windows\nEntorno local de entrega" <<device>> as HOST {
+  package "Clientes locales" {
+    node "Navegador web\nConsultor" <<executionEnvironment>> as CONS
+    node "Navegador web\nCandidato" <<executionEnvironment>> as CAND
+    CONS -[hidden]down-> CAND
+  }
+  package "Aplicación web" {
+    node "Node.js" <<executionEnvironment>> as NODE {
+      artifact "Next.js / React / TypeScript\nInterfaz web y proxy /backend/[...path]" as NEXT
+    }
+    node "JVM Java 21" <<executionEnvironment>> as JVM {
+      artifact "gestion-evaluaciones-0.0.1-SNAPSHOT.jar\nSpring Boot / Tomcat embebido\nAPI REST, lógica de negocio, DAO JDBC\nFlyway V1-V9" as JAR
+    }
+  }
+  node "Docker Desktop" <<executionEnvironment>> as DOCKER {
+    node "Contenedor postgres\nPostgreSQL 17" <<executionEnvironment>> as PG {
+      artifact "Base evaluaciones\nEsquema y migraciones V1-V9" as BD
+    }
+    node "Contenedor ldap" <<executionEnvironment>> as LDAP {
+      artifact "Directorio LDAP de desarrollo" as DIR
+    }
+    PG -[hidden]down-> LDAP
+  }
+}
+node "Servicio externo de IA\nAPI OpenAI (opcional)" as IA
+node "Impresora" <<device>> as IMP
+node "Gestión de Candidatos y CV\nSistema externo (intercambio CSV)" <<device>> as CV
+
+CONS -right- NEXT : HTTPS\nlocalhost:3000
+CAND -right- NEXT : HTTPS\nlocalhost:3000
+NEXT -right- JAR : HTTPS (8443)
+JAR -right- PG : JDBC / PostgreSQL\n127.0.0.1:5432
+JAR -right- LDAP : LDAPS\nlocalhost:1636
+JAR .. IA : HTTPS\nSolo modo REAL
+CONS .. IMP : Impresión desde navegador
+CV .. CONS : Archivos CSV\nIntercambio manual
+
+legend bottom
+  **Entorno local:** los dos roles usan Next.js; no acceden a SQL directamente.
+  El proxy reenvía las solicitudes REST (HTTPS / JSON, 127.0.0.1:8443) y la sesión JSESSIONID al backend.
+  Spring Boot conserva su interfaz HTML previa como alternativa local, no como frontend DESO.
+  PostgreSQL y LDAP publican puertos únicamente en loopback.
+  pgAdmin (localhost:8081) es auxiliar de administración, no interviene en los CU.
+  La IA es opcional; modo SIMULADA por defecto, modo REAL requiere configuración.
+  El intercambio CSV no implica integración directa entre servidores.
+endlegend
+@enduml
