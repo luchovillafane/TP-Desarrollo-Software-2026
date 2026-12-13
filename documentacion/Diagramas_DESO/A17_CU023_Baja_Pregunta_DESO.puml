@@ -1,0 +1,58 @@
+@startuml
+title Grupo 27 - CU023 - Dar de baja pregunta - DESO 2026
+hide footbox
+skinparam shadowing false
+skinparam responseMessageBelowArrow true
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 75
+autonumber
+actor Consultor as U
+boundary "UI Next.js" as UI
+boundary PreguntasController as C
+control GestorPreguntas as G
+control EjecutorTransaccional as T
+participant PreguntaDAO as D <<DAO>>
+control ServicioAuditoria as A
+participant RegistroAuditoriaDAO as AD <<DAO>>
+database PostgreSQL as DB
+
+U -> UI : Seleccionar pregunta y solicitar baja
+alt Cancelar
+ UI --> U : Mantener grilla sin cambios
+else Confirmar
+ UI -> C : DELETE /api/preguntas/{id}
+ C -> C : Obtener Consultor del PrincipalConsultor
+ C -> G : eliminar(id, consultor)
+ G -> G : Validar consultor activo
+ alt Consultor inválido
+  G --> C : VALIDACION
+  C --> UI : HTTP 400
+ else Consultor válido
+  G -> T : escribir(Supplier)
+  group Callback de escritura
+   G -> D : buscarPorId(id)
+   D --> G : pregunta
+   alt Pregunta inexistente o eliminada
+    G -> G : Lanzar NO_ENCONTRADO
+   else Pregunta vigente
+    G -> D : eliminar(pregunta)
+    D -> DB : UPDATE baja lógica
+    G -> A : registrarBajaLogica("Pregunta", id, consultor)
+    A -> AD : guardar(RegistroAuditoria)
+    AD -> DB : INSERT auditoría (fecha, usuario, acción)
+   end
+  end
+  alt Commit correcto
+   T --> G : void
+   G --> C : void
+   C --> UI : HTTP 204
+   UI --> U : Actualizar grilla
+  else Excepción (rollback)
+   T --> G : Excepción
+   G --> C : Excepción
+   C --> UI : HTTP 404 / 409 / 503
+  end
+ end
+end
+note over T,DB : La baja y la auditoría se confirman juntas.
+@enduml

@@ -1,0 +1,94 @@
+@startuml
+title Grupo 27 - CU006 - Importar candidatos / Adapter - DESO 2026
+hide footbox
+skinparam shadowing false
+skinparam responseMessageBelowArrow true
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 75
+autonumber
+actor Consultor as U
+boundary "UI Next.js" as UI
+boundary "CandidatosController" as C
+participant "archivo: AdaptadorArchivoMultipart" as A
+participant MultipartFile as M
+control "GestorImportacionCandidatos" as G
+control "LectorCsvCandidatos" as L
+control EjecutorTransaccional as T
+participant CandidatoDAO as D <<DAO>>
+participant ImportacionCandidatosDAO as ID <<DAO>>
+database PostgreSQL as DB
+
+U -> UI : Seleccionar CSV y confirmar
+UI -> C : POST /api/candidatos/importar (multipart)
+C -> A : <<create>> AdaptadorArchivoMultipart(archivo)
+C -> G : importar(archivo: ArchivoImportable)
+G -> A : nombre()
+A -> M : getOriginalFilename()
+M --> A : nombre
+A --> G : nombre
+G -> A : contenido()
+A -> M : getBytes()
+M --> A : bytes
+A --> G : bytes
+G -> G : importar(nombre, bytes)\nValidar nombre y extensión
+G -> L : leer(bytes)
+alt Archivo inválido
+ L --> G : VALIDACION
+ G --> C : ExcepcionNegocio
+ C --> UI : HTTP 400
+else CSV válido
+ L --> G : List<Fila>
+ G -> G : Calcular frecuencias de nro candidato
+ G -> T : escribir(Supplier)
+ group Callback de escritura
+  loop Por cada fila
+   G -> G : Validar datos de fila y duplicados del CSV
+   alt Fila inválida
+    G -> G : Agregar detalle RECHAZADO
+   else Fila válida
+    G -> D : buscarPorNroCandidato(nro)
+    D -> DB : SELECT
+    D --> G : candidato existente o null
+    alt Eliminado = True
+     alt Existe y está activo
+      G -> D : eliminar(existente)
+      D -> DB : UPDATE baja lógica
+      G -> G : Agregar detalle ELIMINADO
+     else No existe o ya eliminado
+      G -> G : Agregar detalle RECHAZADO
+     end
+    else Eliminado = False
+     G -> D : buscarPorDocumento(tipo, nroDocumento)
+     D -> DB : SELECT
+     D --> G : candidato por documento
+     alt Documento de otro candidato
+      G -> G : Agregar detalle RECHAZADO
+     else Candidato nuevo
+      G -> D : guardar(datos)
+      D -> DB : INSERT
+      G -> G : Agregar detalle CREADO
+     else Candidato existente
+      G -> D : actualizar(actualizado)
+      D -> DB : UPDATE conservando ID
+      G -> G : Agregar detalle ACTUALIZADO
+     end
+    end
+   end
+  end
+  G -> G : importacion.cargarDetalles(detalles)
+  G -> ID : guardar(importacion)
+  ID -> DB : INSERT importación y detalles
+  G -> G : Construir ImportacionCandidatosDTO
+ end
+ alt Commit correcto
+  T --> G : estadísticas
+  G --> C : estadísticas
+  C --> UI : HTTP 200
+ else Error de persistencia
+  T --> G : ExcepcionPersistencia (rollback)
+  G --> C : ExcepcionPersistencia
+  C --> UI : Error HTTP
+ end
+end
+UI --> U : Mostrar resultado
+@enduml

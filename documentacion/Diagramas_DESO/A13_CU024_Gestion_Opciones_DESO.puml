@@ -1,0 +1,61 @@
+@startuml
+title Grupo 27 - CU024 - Gestionar opciones de respuesta - DESO 2026
+hide footbox
+skinparam shadowing false
+skinparam responseMessageBelowArrow true
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 75
+autonumber
+actor Consultor as U
+boundary "UI Next.js" as UI
+boundary "OpcionesRespuestaController" as C
+control "GestorOpcionesRespuesta" as G
+control "EjecutorTransaccional" as T
+participant "OpcionRespuestaDAO" as D <<DAO>>
+database PostgreSQL as DB
+
+note over U,C : Consultor autenticado.
+U -> UI : Abrir gestión de opciones
+loop Buscar o actualizar grilla
+ U -> UI : Ingresar filtro (opcional)
+ UI -> C : GET /api/opciones-respuesta?nombre=...
+ C -> G : buscar(nombre)
+ G -> T : leerReporte(Supplier)
+ group Callback de lectura
+  alt Filtro vacío
+   G -> D : listarActivas()
+  else Filtro informado
+   G -> D : buscarPorNombre(filtro)
+  end
+  D -> DB : SELECT
+  DB --> D : filas
+  D --> G : opciones vigentes
+  G -> G : Mapear a OpcionRespuestaGestionDTO
+ end
+ T --> G : lista
+ G --> C : lista
+ C --> UI : HTTP 200 + lista
+ UI --> U : Nombre y descripción
+ opt Consultar detalle
+  U -> UI : Seleccionar opción
+  UI -> C : GET /api/opciones-respuesta/{id}
+  C -> G : obtener(id)
+  G -> T : leerReporte(Supplier)
+  G -> D : buscarPorId(id)
+  D -> DB : SELECT opción e ítems
+  D --> G : opción o null
+  alt Vigente
+   G -> G : detalle(opcion)
+   G --> C : OpcionRespuestaDetalleDTO
+   C --> UI : HTTP 200
+  else No encontrada o dada de baja
+   G --> C : NO_ENCONTRADO
+   C --> UI : HTTP 404
+  end
+ end
+ opt Nuevo
+  ref over U, DB : CU029 - Dar de alta opción de respuesta
+ end
+end
+note over UI,G : CU030 y CU031 no implementados.\nEl alcance actual no incluye modificar o dar de baja opciones.
+@enduml

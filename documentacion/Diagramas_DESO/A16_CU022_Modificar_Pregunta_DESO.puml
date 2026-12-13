@@ -1,0 +1,86 @@
+@startuml
+title Grupo 27 - CU022 - Modificar pregunta - DESO 2026
+hide footbox
+skinparam shadowing false
+skinparam responseMessageBelowArrow true
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 75
+autonumber
+actor Consultor as U
+boundary "UI Next.js" as UI
+boundary PreguntasController as C
+control GestorPreguntas as G
+control EjecutorTransaccional as T
+participant PreguntaDAO as D <<DAO>>
+participant OpcionRespuestaDAO as OD <<DAO>>
+entity Pregunta as P
+database PostgreSQL as DB
+
+U -> UI : Seleccionar pregunta y modificar
+UI -> C : GET /api/preguntas/{id}
+C -> G : obtenerPregunta(id)
+G -> T : leerReporte(Supplier)
+G -> D : buscarPorId(id)
+D -> DB : SELECT pregunta y ponderaciones
+D --> G : pregunta
+alt No encontrada o eliminada
+ G --> C : NO_ENCONTRADO
+ C --> UI : HTTP 404
+else Vigente
+ G --> C : PreguntaModificacionDTO
+ C --> UI : HTTP 200
+ U -> UI : Editar datos y confirmar
+ UI -> C : PUT /api/preguntas/{id}
+ alt ID del JSON no coincide con ruta
+  C --> UI : HTTP 400
+ else Identificador correcto
+  C -> G : modificar(datos)
+  G -> G : Validar textos, opción y ponderaciones
+  alt Validación inicial inválida
+   G --> C : VALIDACION
+   C --> UI : HTTP 400
+  else Datos válidos
+   G -> T : escribir(Supplier)
+   group Callback de escritura
+    G -> D : buscarPorId(id)
+    D --> G : pregunta
+    G -> G : Verificar factor y competencia inmutables y vigentes
+    G -> D : existeOtroPorNombreEnFactor(factor, nombre, id)
+    D --> G : boolean
+    G -> D : existeOtroPorEnunciadoEnFactor(factor, enunciado, id)
+    D --> G : boolean
+    G -> OD : buscarPorId(idOpcionRespuesta)
+    OD --> G : opción
+    alt Referencias, duplicados o pesos inválidos
+     G -> G : Lanzar ExcepcionNegocio
+    else Validaciones superadas
+     G -> P : modificarDatos(nombre, enunciado, descripcion)
+     G -> P : cambiarOpcionRespuesta(opcion)
+     G -> P : limpiarPonderaciones()
+     loop Cada ítem
+      G -> P : agregarPonderacion(item, peso)
+     end
+     G -> P : validarPonderaciones()
+     P --> G : boolean
+     alt Ponderaciones válidas
+      G -> D : actualizar(pregunta)
+      D -> DB : UPDATE pregunta y ponderaciones
+     else Inválidas
+      G -> G : Lanzar VALIDACION
+     end
+    end
+   end
+   alt Commit correcto
+    T --> G : void
+    G --> C : void
+    C --> UI : HTTP 204
+   else Excepción (rollback)
+    T --> G : Excepción
+    G --> C : Excepción
+    C --> UI : HTTP 400 / 404 / 409 / 503
+   end
+  end
+ end
+end
+UI --> U : Mostrar resultado
+@enduml
