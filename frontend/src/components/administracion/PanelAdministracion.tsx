@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import MenuLateral from "./MenuLateral";
 import styles from "./panel-administracion.module.css";
 
 const accesos = [
@@ -14,8 +13,7 @@ const accesos = [
 export default function PanelAdministracion() {
   return (
     <div className={styles.contenedor}>
-      <MenuLateral />
-      <main className={styles.contenido}>
+      <div className={styles.contenido}>
         <header className={styles.encabezado}>
           <div>
             <p className={styles.subtitulo}>PANEL DE ADMINISTRACIÓN</p>
@@ -37,7 +35,7 @@ export default function PanelAdministracion() {
             ))}
           </div>
         </section>
-      </main>
+      </div>
     </div>
   );
 }

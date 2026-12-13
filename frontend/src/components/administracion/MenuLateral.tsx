@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import styles from "./menu-lateral.module.css";
 
 const opcionesMenu = [
@@ -18,6 +19,7 @@ const opcionesMenu = [
 ];
 
 export default function MenuLateral() {
+  const rutaActual = usePathname();
   return (
     <aside className={styles.menu}>
       <div className={styles.logo}>
@@ -28,11 +30,11 @@ export default function MenuLateral() {
         </div>
       </div>
 
-      <nav className={styles.navegacion}>
+      <nav className={styles.navegacion} aria-label="Menú principal">
         <p className={styles.etiqueta}>MENÚ PRINCIPAL</p>
 
         {opcionesMenu.map((opcion) => (
-          <Link key={opcion.ruta} href={opcion.ruta} className={styles.enlace}>
+          <Link key={opcion.ruta} href={opcion.ruta} className={styles.enlace} aria-current={rutaActual === opcion.ruta ? "page" : undefined}>
             <span className={styles.icono}>{opcion.icono}</span>
             <span>{opcion.nombre}</span>
           </Link>

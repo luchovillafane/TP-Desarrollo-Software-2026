@@ -1,6 +1,5 @@
 .contenedor {
   display: flex;
-  min-height: 100vh;
   background: #f3f6f9;
   font-family: "Segoe UI", system-ui, sans-serif;
   color: #182a3c;

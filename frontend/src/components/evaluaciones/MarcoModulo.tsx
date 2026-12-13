@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
+import MenuLateral from "@/components/administracion/MenuLateral";
 import {
   ApiError,
   cerrarSesion,
@@ -122,19 +123,6 @@ export function MarcoModulo({ rolRequerido, etiquetaCu, titulo, children }: Prop
         </div>
 
         <div className={styles.usuario}>
-          {rolRequerido === "CONSULTOR" && estado === "autorizado" && (
-            <nav className={styles.navLinks} aria-label="Navegación">
-              <Link className={styles.navLink} href="/">
-                Inicio
-              </Link>
-              <Link className={styles.navLink} href="/evaluaciones">
-                Evaluar candidatos
-              </Link>
-              <Link className={styles.navLink} href="/orden-merito">
-                Orden de mérito
-              </Link>
-            </nav>
-          )}
           {sesion && (
             <>
               <div>
@@ -156,7 +144,7 @@ export function MarcoModulo({ rolRequerido, etiquetaCu, titulo, children }: Prop
         </div>
       </header>
 
-      <main className={styles.main}>
+      <main className={`${styles.main} ${estado === "autorizado" && rolRequerido === "CONSULTOR" ? styles.mainConsultor : ""}`}>
         {estado === "cargando" && (
           <section className={styles.panel}>
             <p className={styles.muted}>Verificando sesión...</p>
@@ -279,6 +267,11 @@ export function MarcoModulo({ rolRequerido, etiquetaCu, titulo, children }: Prop
                 <Link className={styles.linkBtn} href="/">
                   Inicio
                 </Link>
+                {rolRequerido === "CONSULTOR" && (
+                  <Link className={styles.linkBtn} href="/cuestionario">
+                    Ingresar como candidato
+                  </Link>
+                )}
                 <button type="submit" className={styles.btnPrimary} disabled={enviando}>
                   {enviando ? "Ingresando..." : "Iniciar sesión"}
                 </button>
@@ -287,7 +280,14 @@ export function MarcoModulo({ rolRequerido, etiquetaCu, titulo, children }: Prop
           </section>
         )}
 
-        {estado === "autorizado" && sesion && children(sesion)}
+        {estado === "autorizado" && sesion && (
+          rolRequerido === "CONSULTOR" ? (
+            <div className={styles.layoutConsultor}>
+              <MenuLateral />
+              <div className={styles.contenidoConsultor}>{children(sesion)}</div>
+            </div>
+          ) : children(sesion)
+        )}
       </main>
 
       <footer className={styles.footer}>Universidad Tecnológica Nacional · 2026</footer>

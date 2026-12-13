@@ -1,6 +1,6 @@
 .menu {
   width: 270px;
-  min-height: 100vh;
+  min-height: 0;
   background: #142b43;
   color: #ffffff;
   display: flex;
@@ -69,7 +69,8 @@
     color 0.2s;
 }
 
-.enlace:hover {
+.enlace:hover,
+.enlace[aria-current="page"] {
   background: #244663;
   color: #ffffff;
 }
@@ -89,7 +90,7 @@
   line-height: 1.7;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 900px) {
   .menu {
     width: 100%;
     min-height: auto;
