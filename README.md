@@ -2,7 +2,7 @@
 
 **Desarrollo de Software 2026 | Grupo 27 | UTN FRSF**
 
-Backend Spring Boot 3.5.16 / Java 21, PostgreSQL 17, Flyway, LDAP, Spring Security; frontend Next.js 16.5.1 / TypeScript. Arquitectura: navegador → cliente HTTP y proxy Next.js → API REST → gestores/servicios → DAO JDBC → PostgreSQL. La interfaz de Diseño se mantiene como referencia; el frontend Next.js todavía se encuentra en desarrollo.
+Backend Spring Boot 3.5.16 / Java 21, PostgreSQL 17, Flyway, LDAP, Spring Security; frontend Next.js 16.5.1 / TypeScript. Arquitectura: navegador → cliente HTTP y proxy Next.js → API REST → gestores/servicios → DAO JDBC → PostgreSQL. La interfaz de Diseño se mantiene como referencia. El frontend Next.js incluye las rutas `/evaluaciones`, `/cuestionario` y `/orden-merito`, conectadas a la API; la navegación general y las pantallas administrativas todavía deben integrarse y verificarse.
 
 ## Requisitos y primera instalación (Windows x64)
 
@@ -56,7 +56,7 @@ Suite completa (desde api): `mvn test`. Pruebas seleccionadas:
 mvn "-Dtest=AltaCompetenciaTest,AltaFactorTest,AltaPuestoTest,ImportarCandidatosTest,OpcionesRespuestaTest,PatronesDisenoTest,NavegacionSeguridadTest,AutenticacionConsultorTest,AutenticacionCandidatoTest" test
 ```
 
-Desde frontend: `npx tsc --noEmit`, `npm run build` (verificar antes de entregar). La configuración HTTPS/proxy se ha probado en desarrollo local; no es una configuración de despliegue productivo. La cobertura JaCoCo de los tres archivos requeridos todavía debe configurarse/verificarse. Para inspeccionar migraciones y logs: `findstr /i /c:"migration" /c:"ERROR" local\app-out.log` desde `api`. No versionar logs, datos locales ni credenciales.
+Desde frontend: `npx tsc --noEmit`, `npm run build` (verificar antes de entregar). La configuración HTTPS/proxy se ha probado en desarrollo local; no es una configuración de despliegue productivo. JaCoCo 0.8.12 está configurado en `api/pom.xml` (prepare-agent y report en la fase test). Ejecutar `mvn clean test` y consultar `api/target/site/jacoco/index.html` desde la raíz. Falta adjuntar evidencia de la cobertura exigida por clase. Las pruebas de integración con PostgreSQL se habilitan mediante variables de entorno y requieren una base de prueba separada. Para inspeccionar migraciones y logs: `findstr /i /c:"migration" /c:"ERROR" local\app-out.log` desde `api`. No versionar logs, datos locales ni credenciales.
 
 ## API y distribución del frontend
 
@@ -74,8 +74,8 @@ Scripts SQL: `api/src/main/resources/db/migration/` (V1–V9), ejecutados por Fl
 
 ## Patrones de diseño
 
-DAO para persistencia, más Adapter (archivos CSV, CU006), Strategy (selección de preguntas, CU026), Builder (modelo histórico, CU025), Factory Method (identidades de sesión, CU001). Actualizar los diagramas editables en `documentacion` antes de entrega.
+DAO para persistencia, más Adapter (archivos CSV, CU006), Strategy (selección de preguntas, CU026), Builder (modelo histórico, CU025), Factory Method (identidades de sesión, CU001). Consultar [diagramas DESO y justificación](documentacion/Diagramas_DESO/LEEME.md). Se conservan los originales de Diseño en `documentacion/Diagramas/`.
 
 ## Alcance y estado de entrega
 
-Nuevos CU006, CU009, CU013, CU017, CU029 y búsqueda/consulta/alta CU024 implementados y probados; CU001, CU020–CU023, CU025, CU026 y CU028 reutilizados y adaptados según corresponda. CU030/CU031 no implementados: confirmar alcance CU024 con docente. CU033 opcional, código legado en modo simulado. Pendientes: pantallas Next, cobertura exigida, actualización de diagramas, verificación del build y de instalación limpia. No publicar archivos `api/local`, `.env`, certificados o claves, exportaciones de candidatos, datos personales ni `node_modules`, `target`, `.next`.
+Nuevos CU006, CU009, CU013, CU017, CU029 y búsqueda/consulta/alta CU024 implementados y probados; CU001, CU020–CU023, CU025, CU026 y CU028 reutilizados y adaptados según corresponda. CU030/CU031 no implementados: confirmar alcance CU024 con docente. CU033 opcional, código legado en modo simulado. Estado de la revisión documental: se prepararon 19 diagramas DESO y se revisó su presentación; el A1 es un modelo de diseño (no un inventario exhaustivo de clases Java). Pendientes de entrega: integración del frontend administrativo y navegación general, pruebas funcionales del sistema integrado, evidencia de cobertura exigida, build final y una instalación limpia. La revisión del historial Git y la confirmación del alcance CU024 son necesarias antes de publicar el repositorio. No publicar archivos `api/local`, `.env`, certificados o claves, exportaciones de candidatos, datos personales ni `node_modules`, `target`, `.next`.

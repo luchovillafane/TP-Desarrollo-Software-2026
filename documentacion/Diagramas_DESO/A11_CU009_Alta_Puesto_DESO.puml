@@ -1,0 +1,76 @@
+@startuml
+title Grupo 27 - CU009 - Dar de alta puesto - DESO 2026
+hide footbox
+skinparam shadowing false
+skinparam responseMessageBelowArrow true
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 75
+autonumber
+actor Consultor as U
+boundary "UI Next.js" as UI
+boundary "PuestosController" as C
+control "GestorPuestos" as G
+control "EjecutorTransaccional" as T
+participant "PuestoDAO" as PD <<DAO>>
+participant "EmpresaDAO" as ED <<DAO>>
+participant "CompetenciaDAO" as CD <<DAO>>
+entity Puesto as E
+database PostgreSQL as DB
+
+note over U,C : Precondición: sesión CONSULTOR y CSRF válido; rutas a través de /backend.
+U -> UI : Confirmar alta
+UI -> C : POST /api/puestos\nPuestoAltaDTO
+C -> G : crear(datos)
+G -> G : Normalizar y validar campos
+alt Datos inválidos
+ G --> C : ExcepcionNegocio(VALIDACION)
+ C --> UI : HTTP 400 + errores
+else Datos válidos
+ G -> T : escribir(Supplier)
+ group Callback de escritura (una transacción)
+  G -> PD : listarActivos()
+  PD -> DB : SELECT
+  PD --> G : puestos
+  alt Código o nombre duplicado
+   G -> G : Lanzar DUPLICADO
+  else Sin duplicados
+   G -> ED : buscarPorNombre(empresa)
+   ED -> DB : SELECT
+   ED --> G : empresa o null
+   loop Por cada requisito
+    G -> CD : buscarPorCodigo(codigoCompetencia)
+    CD -> DB : SELECT
+    CD --> G : competencia
+   end
+   alt Empresa inactiva o competencias inválidas
+    G -> G : Lanzar VALIDACION
+   else Referencias válidas
+    opt Empresa inexistente
+     G -> ED : guardar(nueva Empresa)
+     ED -> DB : INSERT empresa
+    end
+    G -> E : <<create>> Puesto(...)
+    G -> E : cargarRequisitos(List.of())
+    loop Cada competencia seleccionada
+     G -> E : agregarCompetencia(competencia, puntajeMinimo)
+    end
+    G -> PD : guardar(puesto)
+    PD -> DB : INSERT puesto y requisitos
+    PD --> G : void
+    G -> G : Construir PuestoAltaDTO
+   end
+  end
+ end
+ alt Transacción confirmada
+  T --> G : PuestoAltaDTO
+  G --> C : PuestoAltaDTO
+  C --> UI : HTTP 201 + JSON
+ else Excepción de negocio o persistencia
+  note over T,DB : Rollback si se abrió la transacción; no hay alta parcial.
+  T --> G : Excepción
+  G --> C : Excepción
+  C --> UI : HTTP 400 / 409 / 503 según causa
+ end
+end
+UI --> U : Mostrar resultado
+@enduml

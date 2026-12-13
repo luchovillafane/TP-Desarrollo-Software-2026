@@ -1,0 +1,65 @@
+@startuml
+title Grupo 27 - CU017 - Dar de alta factor - DESO 2026
+hide footbox
+skinparam shadowing false
+skinparam responseMessageBelowArrow true
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 75
+autonumber
+actor Consultor as U
+boundary "UI Next.js" as UI
+boundary "FactoresController" as C
+control "GestorFactores" as G
+control "EjecutorTransaccional" as T
+participant "CompetenciaDAO" as CD <<DAO>>
+participant "FactorDAO" as D <<DAO>>
+entity Factor as E
+database PostgreSQL as DB
+
+note over U,C : Precondición: sesión CONSULTOR y CSRF válido; rutas a través de /backend.
+U -> UI : Confirmar alta
+UI -> C : POST /api/factores\nFactorAltaDTO
+C -> G : crear(datos)
+G -> G : Normalizar y validar campos
+alt Datos inválidos
+ G --> C : ExcepcionNegocio(VALIDACION)
+ C --> UI : HTTP 400 + errores
+else Datos válidos
+ G -> T : escribir(Supplier)
+ group Callback de escritura (una transacción)
+  G -> CD : buscarPorCodigo(codigoCompetencia)
+  CD -> DB : SELECT
+  CD --> G : competencia
+  alt Competencia inexistente o eliminada
+   G -> G : Lanzar VALIDACION
+  else Competencia vigente
+   G -> D : buscar("", "")
+   D -> DB : SELECT
+   D --> G : factores vigentes
+   G -> D : buscarPorCompetencia(competencia)
+   D -> DB : SELECT
+   D --> G : factores de la competencia
+   alt Código, nombre u orden repetido
+    G -> G : Lanzar DUPLICADO
+   else Sin duplicados
+    G -> E : <<create>> Factor(...)
+    G -> D : guardar(factor)
+    D -> DB : INSERT
+    D --> G : void
+    G -> G : Construir FactorAltaDTO
+   end
+  end
+ end
+ alt Transacción confirmada
+  T --> G : FactorAltaDTO
+  G --> C : FactorAltaDTO
+  C --> UI : HTTP 201 + JSON
+ else Excepción de negocio o persistencia
+  note over T,DB : Rollback si se abrió la transacción; no hay alta parcial.
+  T --> G : Excepción
+  G --> C : Excepción
+  C --> UI : HTTP 400 / 409 / 503 según causa
+ end
+end
+UI --> U : Mostrar resultado
+@enduml

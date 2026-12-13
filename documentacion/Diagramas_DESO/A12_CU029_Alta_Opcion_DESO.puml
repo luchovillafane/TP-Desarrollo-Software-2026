@@ -1,0 +1,59 @@
+@startuml
+title Grupo 27 - CU029 - Dar de alta opción de respuesta - DESO 2026
+hide footbox
+skinparam shadowing false
+skinparam responseMessageBelowArrow true
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 75
+autonumber
+actor Consultor as U
+boundary "UI Next.js" as UI
+boundary "OpcionesRespuestaController" as C
+control "GestorOpcionesRespuesta" as G
+control "EjecutorTransaccional" as T
+participant "OpcionRespuestaDAO" as D <<DAO>>
+entity OpcionRespuesta as E
+entity ItemOpcionRespuesta as I
+database PostgreSQL as DB
+
+note over U,C : Precondición: sesión CONSULTOR y CSRF válido; rutas a través de /backend.
+U -> UI : Confirmar alta
+UI -> C : POST /api/opciones-respuesta\nOpcionRespuestaAltaDTO
+C -> G : crear(datos)
+G -> G : Normalizar y validar campos
+alt Datos inválidos
+ G --> C : ExcepcionNegocio(VALIDACION)
+ C --> UI : HTTP 400 + errores
+else Datos válidos
+ G -> T : escribir(Supplier)
+ group Callback de escritura (una transacción)
+  G -> D : listarActivas()
+  D -> DB : SELECT
+  D --> G : opciones
+  alt Nombre duplicado
+   G -> G : Lanzar DUPLICADO
+  else Nombre disponible
+   G -> E : <<create>> OpcionRespuesta(...)
+   loop Cada ítem normalizado
+    G -> I : <<create>> ItemOpcionRespuesta(...)
+   end
+   G -> E : cargarItems(items)
+   G -> D : guardar(opcion)
+   D -> DB : INSERT opción e ítems
+   D --> G : void
+   G -> G : detalle(opcion)
+  end
+ end
+ alt Transacción confirmada
+  T --> G : OpcionRespuestaDetalleDTO
+  G --> C : OpcionRespuestaDetalleDTO
+  C --> UI : HTTP 201 + JSON
+ else Excepción de negocio o persistencia
+  note over T,DB : Rollback si se abrió la transacción; no hay alta parcial.
+  T --> G : Excepción
+  G --> C : Excepción
+  C --> UI : HTTP 400 / 409 / 503 según causa
+ end
+end
+UI --> U : Mostrar resultado
+@enduml

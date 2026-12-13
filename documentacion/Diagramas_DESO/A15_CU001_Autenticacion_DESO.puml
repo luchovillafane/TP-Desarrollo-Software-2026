@@ -1,0 +1,91 @@
+@startuml
+title Grupo 27 - CU001 - Autenticar usuario / Factory Method - DESO 2026
+hide footbox
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam ParticipantFontSize 12
+skinparam ActorFontSize 12
+skinparam ArrowFontSize 12
+skinparam NoteFontSize 11
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam BoxPadding 4
+autonumber
+actor Usuario as U
+boundary "UI Next.js" as UI
+boundary "Proxy Next.js" as PX
+control "Spring Security" as SS
+boundary AutenticacionController as AC
+control ProveedorAutenticacionConsultor as PC
+control ServicioAutenticacion as SA
+participant ServicioLDAP as LDAP
+control FabricaPrincipalConsultor as FC
+control ProveedorAutenticacionCandidato as PA
+control ServicioAutenticacionCandidato as SAC
+participant CredencialCandidatoDAO as CD
+control ServicioClavesAcceso as CL
+control FabricaPrincipalCandidato as FA
+
+== 1. Inicio y token CSRF ==
+U -> UI : Iniciar sesión
+UI -> PX : GET /backend/api/auth/csrf
+PX -> SS : GET /api/auth/csrf
+SS -> AC : csrf(token)
+AC --> PX : HTTP 200 + token
+PX --> UI : JSON y cookie
+alt Consultor
+ == 2.A. Acceso del consultor ==
+ UI -> PX : POST /backend/login (form + CSRF)
+ PX -> SS : POST /login
+ SS -> PC : authenticate(solicitud)
+ PC -> SA : autenticarConsultor(usuario, clave)
+ SA -> LDAP : validarCredenciales(usuario, clave)
+ LDAP --> SA : resultado
+ alt Credenciales válidas y consultor activo
+  SA --> PC : Sesion (persistida)
+  PC -> FC : crearPrincipal(sesion)
+  FC --> PC : PrincipalConsultor
+  PC --> SS : Authentication (ROLE_CONSULTOR)
+ else Error
+  SA --> PC : Excepción
+  PC --> SS : Excepción de autenticación
+ end
+else Candidato
+ == 2.B. Acceso del candidato ==
+ UI -> PX : POST /backend/login-candidato (form + CSRF)
+ PX -> SS : POST /login-candidato
+ SS -> PA : authenticate(solicitud)
+ PA -> PA : Comprobar límite de intentos
+ PA -> SAC : autenticarCandidato(tipo, documento, clave)
+ SAC -> CD : buscarVigente(tipo, documento)
+ CD --> SAC : credencial o null
+ SAC -> CL : verificar(clave, hash)
+ CL --> SAC : resultado
+ alt Credencial válida
+  SAC -> FA : crearPrincipal(Identidad)
+  FA --> SAC : PrincipalCandidato
+  SAC --> PA : PrincipalCandidato
+  PA --> SS : Authentication (ROLE_CANDIDATO)
+ else Error
+  SAC --> PA : BadCredentialsException
+  PA --> SS : Excepción de autenticación
+ end
+end
+== 3. Resultado y sesión ==
+alt Autenticación exitosa
+ SS --> PX : HTTP 200 + sesión renovada
+ PX --> UI : JSON y cookie
+ UI -> PX : GET /backend/api/auth/sesion
+ PX -> SS : GET /api/auth/sesion
+ SS -> AC : sesion(auth)
+ AC --> PX : HTTP 200 + rol
+ PX --> UI : datos de sesión
+else Credenciales inválidas o servicio no disponible
+ SS --> PX : HTTP 401 / 503
+ PX --> UI : Error JSON
+end
+UI --> U : Mostrar resultado
+note over UI,SS : Renovar CSRF antes de las siguientes escrituras.\nPOST /backend/logout invalida la sesión.
+@enduml

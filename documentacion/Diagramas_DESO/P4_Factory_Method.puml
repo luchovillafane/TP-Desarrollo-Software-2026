@@ -1,0 +1,42 @@
+@startuml
+top to bottom direction
+skinparam backgroundColor white
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam nodesep 55
+skinparam ranksep 65
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+title Factory Method - CU001 - Grupo 27
+abstract class "FabricaPrincipal<D, P extends Principal>" as F {
+ {abstract} + crearPrincipal(datos: D): P
+}
+class FabricaPrincipalConsultor {
+ + crearPrincipal(sesion: Sesion): PrincipalConsultor
+}
+class FabricaPrincipalCandidato {
+ + crearPrincipal(identidad: Identidad): PrincipalCandidato
+}
+interface Principal <<java.security>> {
+ + getName(): String
+}
+class PrincipalConsultor <<record>>
+class PrincipalCandidato <<record>>
+class ProveedorAutenticacionConsultor
+class ServicioAutenticacionCandidato
+FabricaPrincipalConsultor -up-|> F
+FabricaPrincipalCandidato -up-|> F
+PrincipalConsultor .up.|> Principal
+PrincipalCandidato .up.|> Principal
+FabricaPrincipalConsultor .right.> PrincipalConsultor : crea
+FabricaPrincipalCandidato .right.> PrincipalCandidato : crea
+ProveedorAutenticacionConsultor -down-> F : fabrica
+ServicioAutenticacionCandidato -down-> F : fabrica
+
+' Enlaces invisibles de maquetación: no forman parte del modelo UML.
+ProveedorAutenticacionConsultor -[hidden]right-> ServicioAutenticacionCandidato
+F -[hidden]right-> Principal
+FabricaPrincipalConsultor -[hidden]down-> FabricaPrincipalCandidato
+PrincipalConsultor -[hidden]down-> PrincipalCandidato
+@enduml

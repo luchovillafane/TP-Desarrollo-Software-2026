@@ -1,0 +1,25 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+title Adapter - CU006 - Grupo 27
+interface ArchivoImportable {
+ + nombre(): String
+ + contenido(): byte[]
+}
+class AdaptadorArchivoMultipart {
+ - archivo: MultipartFile
+ + nombre(): String
+ + contenido(): byte[]
+}
+interface MultipartFile <<framework>>
+class CandidatosController
+class GestorImportacionCandidatos {
+ + importar(archivo: ArchivoImportable): ImportacionCandidatosDTO
+}
+CandidatosController ..> AdaptadorArchivoMultipart : crea
+CandidatosController --> GestorImportacionCandidatos
+GestorImportacionCandidatos ..> ArchivoImportable : consume
+AdaptadorArchivoMultipart ..|> ArchivoImportable
+AdaptadorArchivoMultipart --> MultipartFile : adapta
+@enduml

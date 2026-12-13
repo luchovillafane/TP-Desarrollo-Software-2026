@@ -1,0 +1,22 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+title Strategy - CU026 - Grupo 27
+interface EstrategiaSeleccionPreguntas {
+ + seleccionarPreguntas(modelo: ModeloEvaluacion): List<PreguntaEvaluacion>
+}
+class SelectorPreguntasAleatorias {
+ + seleccionarPreguntas(modelo: ModeloEvaluacion): List<PreguntaEvaluacion>
+ + seleccionarDosPorFactor(factor: FactorEvaluacion): List<PreguntaEvaluacion>
+}
+class GestorCuestionarios {
+ - selector: EstrategiaSeleccionPreguntas
+}
+GestorCuestionarios --> EstrategiaSeleccionPreguntas : delega
+SelectorPreguntasAleatorias ..|> EstrategiaSeleccionPreguntas
+note right of SelectorPreguntasAleatorias
+ Selecciona dos preguntas por factor.
+ Única estrategia de producción.
+end note
+@enduml

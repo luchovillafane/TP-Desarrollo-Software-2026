@@ -1,0 +1,20 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+title Builder - CU025 - Grupo 27
+class GestorEvaluaciones
+class ModeloEvaluacionBuilder {
+ - proceso: int
+ - fecha: OffsetDateTime
+ - configuracion: Parametros
+ - competencias: List<CompetenciaEvaluacion>
+ + configurar(parametros: Parametros): ModeloEvaluacionBuilder
+ + agregarCompetencia(competencia: CompetenciaEvaluacion): ModeloEvaluacionBuilder
+ + agregarCompetencias(valores: List<CompetenciaEvaluacion>): ModeloEvaluacionBuilder
+ + construir(): ModeloEvaluacion
+}
+class ModeloEvaluacion
+GestorEvaluaciones ..> ModeloEvaluacionBuilder : usa al confirmar
+ModeloEvaluacionBuilder ..> ModeloEvaluacion : construye
+@enduml
