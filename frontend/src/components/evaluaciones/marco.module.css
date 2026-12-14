@@ -52,26 +52,6 @@
   text-align: right;
 }
 
-.navLinks {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.navLink {
-  color: #dce9f5;
-  text-decoration: none;
-  font-weight: 600;
-  padding: 6px 10px;
-  border-radius: 6px;
-}
-
-.navLink:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
-}
-
 .btnHeader {
   padding: 8px 14px;
   border: 1px solid #91afc8;
@@ -264,4 +244,32 @@
     border: none;
     padding: 0;
   }
+}
+
+/* Navegación única del consultor; no se muestra en el cuestionario. */
+.mainConsultor {
+  width: min(1600px, 96%);
+}
+
+.layoutConsultor {
+  display: flex;
+  align-items: stretch;
+  gap: 24px;
+}
+
+.contenidoConsultor {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .layoutConsultor {
+    flex-direction: column;
+  }
+}
+
+@media print {
+  .mainConsultor { width: 100%; }
+  .layoutConsultor { display: block; }
+  .layoutConsultor > aside { display: none !important; }
 }

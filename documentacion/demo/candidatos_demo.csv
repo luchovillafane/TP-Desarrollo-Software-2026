@@ -1,0 +1,3 @@
+Nro candidato;Apellido;Nombre;Nro documento;Tipo documento;Fecha de nacimiento;Genero;Nacionalidad;Email;Escolaridad;Eliminado
+DEMO-DEFENSA-001;FICTICIO;ANA;DEMO-DEFENSA-001;PP;1995-05-20;M;ARGENTINA;ana@example.invalid;UNIVERSITARIO;False
+DEMO-DEFENSA-002;FICTICIO;BRUNO;DEMO-DEFENSA-002;PP;1996-06-21;H;ARGENTINA;bruno@example.invalid;UNIVERSITARIO;False
