@@ -2,80 +2,98 @@
 
 **Desarrollo de Software 2026 | Grupo 27 | UTN FRSF**
 
-Backend Spring Boot 3.5.16 / Java 21, PostgreSQL 17, Flyway, LDAP, Spring Security; frontend Next.js 16.5.1 / TypeScript. Arquitectura: navegador → cliente HTTP y proxy Next.js → API REST → gestores/servicios → DAO JDBC → PostgreSQL. La interfaz de Diseño se mantiene como referencia. El frontend Next.js incluye las rutas `/evaluaciones`, `/cuestionario` y `/orden-merito`, conectadas a la API; la navegación general y las pantallas administrativas todavía deben integrarse y verificarse.
+Sistema web de gestión de candidatos, puestos, competencias, preguntas, evaluaciones y órdenes de mérito. Frontend Next.js 16.5.1 / TypeScript; backend Java 21 / Spring Boot 3.5.16, Spring Security, PostgreSQL 17, Flyway y LDAP. La interfaz definitiva es Next.js; se conserva la interfaz previa de Diseño como antecedente técnico.
 
-## Requisitos y primera instalación (Windows x64)
+## Instalación inicial (Windows x64)
 
-Git, JDK 21, Maven (para desarrollo y tests), Node.js 24 y npm, Docker Desktop con motor Linux/WSL 2. Conexión a internet para instalación inicial. Liberar puertos 3000, 8443, 5432, 1636 y 8081 si están ocupados. Abrir Docker Desktop. Cada integrante trabaja con su propia base y credenciales locales.
+Requisitos: Git, JDK 21, Maven, Node.js 24 con npm, Docker Desktop con motor Linux/WSL 2. Conexión a internet para descargar dependencias. Puertos locales: 3000 (Next.js), 8443 (Spring Boot HTTPS), 5432 (PostgreSQL), 1636 (LDAPS), 8081 (pgAdmin). No usar la misma base de datos para instalaciones concurrentes.
+
+Desde CMD:
 
 ```cmd
 git clone https://github.com/luchovillafane/TP-Desarrollo-Software-2026.git
 cd TP-Desarrollo-Software-2026
-git switch main
-cd api
-INSTALAR.cmd
 ```
 
-El instalador compila el JAR, prepara servicios Docker, certificados y configuración local, ejecuta las migraciones V1–V9 y carga datos ficticios iniciales. Consultar la salida de instalación y `api/local/ACCESO_CONSULTOR.txt` para credenciales propias. No compartir contraseñas. Si hay otra instalación del grupo en los mismos puertos, cerrar el servidor previo y autorizar detener únicamente sus contenedores; no borrar volúmenes. La instalación no se repite para cada inicio.
+La versión de entrega debe quedar en `main`; antes del merge, para revisar esta versión utilizar `git switch integration/pruebas-finales` (o `git switch -c integration/pruebas-finales --track origin/integration/pruebas-finales` si la rama local no existe).
 
-## Iniciar servidores
+```cmd
+cd api
+INSTALAR.cmd
+cd ..\frontend
+npm ci
+cd ..
+```
 
-CMD backend (mantener abierto):
+`INSTALAR.cmd` prepara la configuración local, compila el JAR, inicia los servicios Docker, genera certificados, ejecuta migraciones Flyway V1–V9 y carga el catálogo ficticio cuando corresponde. Puede solicitar autorizaciones de instalación. Leer sus mensajes: si pide reiniciar Windows, completar ese paso antes de continuar. Las instalaciones existentes conservan sus datos. No ejecutar los SQL históricos V1–V4 sobre el esquema actual ni borrar volúmenes para resolver errores.
+
+Credenciales locales: usuario `CONSULTOR`, contraseña generada en `api/local/ACCESO_CONSULTOR.txt`. No hay contraseña común. No compartir ese archivo. Los candidatos reciben credenciales individuales mediante el CU025.
+
+## Iniciar el sistema
+
+Desde la raíz, con la instalación inicial completa:
+
+```cmd
+INICIAR_SISTEMA.cmd
+```
+
+El lanzador abre dos terminales, verifica el backend y sus servicios y luego verifica la API a través de Next.js antes de abrir **https://localhost:3000**. Si los puertos 3000/8443 ya están ocupados, detener las instancias anteriores con Ctrl+C; no finalizar procesos desconocidos. En el primer inicio del frontend, mkcert puede solicitar autorización para instalar su CA local. No ignorar advertencias TLS ni deshabilitar la validación de certificados. Mantener ambas terminales abiertas; para detener los servidores, Ctrl+C en cada una. Docker puede permanecer activo.
+
+### Arranque manual alternativo
+
+En una terminal desde la raíz:
 
 ```cmd
 cd api
 INICIAR.cmd
 ```
 
-Si ya estás dentro de `api`, solo ejecutar `INICIAR.cmd`. Abre la UI antigua en `https://localhost:8443`; no es la UI Next final.
-
-CMD frontend (desde raíz del repo, otra ventana):
+En otra terminal desde la raíz:
 
 ```cmd
 cd frontend
-npm ci
 INICIAR_FRONTEND.cmd
 ```
 
-En usos siguientes no repetir `npm ci` salvo cambios de dependencias. Abrir `https://localhost:3000` en Chrome. El script usa mkcert para certificados de desarrollo y proporciona explícitamente el certificado del backend a Next.js. En primera ejecución puede pedir autorización para descargar mkcert e instalar su CA local; verificar origen y aceptar solo si corresponde al desarrollo propio. No deshabilitar TLS, no compartir claves privadas, no añadir certificados a Git. Si la CA del sistema se instaló pero Java da acceso denegado, no es necesario modificar cacerts de Java para este frontend; avisar al responsable del backend y comprobar que `TRUST_STORES=system` se aplica. No introducir credenciales si Chrome señala un certificado inválido. Script probado en la instalación existente del responsable del backend; instalación limpia en otras PC aún por verificar.
+El backend independiente puede abrir su interfaz anterior en `https://localhost:8443`; para utilizar la aplicación definitiva, ingresar a `https://localhost:3000`. No alternar interfaces autenticadas en el mismo perfil del navegador: las cookies de localhost se comparten entre puertos.
 
-Comprobación: abrir `https://localhost:3000/backend/api/auth/csrf` (JSON, no pantalla). Sin autenticación, `/backend/api/auth/sesion` devuelve 401. Cerrar servidores con Ctrl+C. Mantener perfiles de navegador separados si se usan simultáneamente las interfaces antigua y nueva, porque las cookies de localhost se comparten por host.
+Comprobar `https://localhost:3000/backend/api/auth/csrf`: debe responder JSON. Sin iniciar sesión, `/backend/api/auth/sesion` debe devolver 401. Si falta el JAR tras cambios en Java, detener Spring Boot y ejecutar `mvn clean package -DskipTests` desde `api`. Si cambian las dependencias de frontend, repetir `npm ci`. Consultar `api/local/app-out.log` y `app-err.log` ante errores. No versionarlos.
 
-## Desarrollo y pruebas
+## Arquitectura y documentación
 
-Tras modificar el backend, detener servidor, desde `api` ejecutar:
+Navegador → Next.js (proxy `/backend`) → API REST Spring Boot → gestores/servicios → DAO JDBC → PostgreSQL. Autenticación de consultores mediante LDAP y seguridad de sesión con CSRF. La lógica de negocio no depende de componentes visuales.
 
-```cmd
-mvn clean package -DskipTests
-INICIAR.cmd
-```
+- [API REST y DTO](documentacion/API_REST.md).
+- [20 diagramas UML DESO, incluidos patrones y despliegue](documentacion/Diagramas_DESO/LEEME.md). SVG para lectura y fuentes editables; los originales de Diseño se conservan en `documentacion/Diagramas/`.
+- [Pruebas y cobertura](documentacion/TESTING.md).
+- [Datos ficticios y guion de demostración](documentacion/DEMOSTRACION.md).
 
-Suite completa (desde api): `mvn test`. Pruebas seleccionadas:
+Patrones: DAO para persistencia; Adapter (importación CSV), Strategy (selección de preguntas), Builder (modelo de evaluación histórico) y Factory Method (identidades de sesión).
 
-```cmd
-mvn "-Dtest=AltaCompetenciaTest,AltaFactorTest,AltaPuestoTest,ImportarCandidatosTest,OpcionesRespuestaTest,PatronesDisenoTest,NavegacionSeguridadTest,AutenticacionConsultorTest,AutenticacionCandidatoTest" test
-```
+## Alcance de los casos de uso
 
-Desde frontend: `npx tsc --noEmit`, `npm run build` (verificar antes de entregar). La configuración HTTPS/proxy se ha probado en desarrollo local; no es una configuración de despliegue productivo. JaCoCo 0.8.12 está configurado en `api/pom.xml` (prepare-agent y report en la fase test). Ejecutar `mvn clean test` y consultar `api/target/site/jacoco/index.html` desde la raíz. Falta adjuntar evidencia de la cobertura exigida por clase. Las pruebas de integración con PostgreSQL se habilitan mediante variables de entorno y requieren una base de prueba separada. Para inspeccionar migraciones y logs: `findstr /i /c:"migration" /c:"ERROR" local\app-out.log` desde `api`. No versionar logs, datos locales ni credenciales.
+| CU | Funcionalidad | Acceso |
+|---|---|---|
+| CU001 | Autenticación de consultor y candidato | Inicio y cuestionario |
+| CU006 | Importar candidatos | `/candidatos` |
+| CU009 | Alta de puesto | `/puestos` |
+| CU013 / CU017 | Alta de competencia / factor | API REST |
+| CU020–CU023 | Gestionar, crear, modificar y dar de baja preguntas | `/preguntas` |
+| CU024 / CU029 | Buscar, consultar y crear opciones de respuesta | `/opciones-respuesta` |
+| CU025 | Evaluar candidatos y exportar claves a Excel | `/evaluaciones` |
+| CU026 | Completar, guardar y reanudar cuestionario | `/cuestionario` |
+| CU028 | Emitir orden de mérito y exportar CSV / imprimir | `/orden-merito` |
 
-## API y distribución del frontend
+Limitación: CU030 y CU031 (modificación y baja de opciones) no están implementados. DESO no los enumera expresamente, pero el CU024 de Diseño los contempla como extensiones; el alcance completo queda sujeto a interpretación docente. CU033 es opcional; no se afirma su validación integral ni el uso de un proveedor IA real.
 
-Guía de contratos, DTO, ejemplos y manejo de errores: [documentacion/API_REST.md](documentacion/API_REST.md). Cliente compartido `frontend/src/lib/api.ts`. Usar `apiJson` para respuestas JSON y `apiFetch` para descargas y respuestas 204. El cliente gestiona CSRF y cookies de sesión. No acceder directamente a SQL desde Next.js.
+## Pruebas y datos de ejemplo
 
-- `feature/backend`: backend, patrones y conexión compartida.
-- `feature/frontend-admin`: CU001 (coordinación del login candidato), CU006, CU009, CU020–CU024 y CU029. CU013/CU017 tienen API obligatoria, sin pantalla mínima exigida.
-- `feature/evaluaciones-testing`: CU025, CU026, CU028 y coordinación de pruebas/cobertura. Compartir cliente y acordar rutas de navegación con administración.
+Desde `api`, con el backend detenido: `mvn clean verify`. JaCoCo genera `target/site/jacoco/index.html` y `jacoco.csv`. Desde `frontend`, con Next.js detenido: `npm run build`. Resultados observados antes de este cierre: 137 tests aprobados, 13 omitidos; 83 comprobaciones REST aprobadas y 9 pruebas de regresión UI aprobadas, además de las pruebas de los flujos principales de Playwright. La cobertura por archivo de tres servicios supera el 80%; el 67% global de instrucciones no es el criterio exigido. Ver [detalle y limitaciones](documentacion/TESTING.md).
 
-Después de integrar backend en `main`, cada integrante actualiza su rama con `git fetch origin`, `git switch <su-rama>`, `git merge origin/main`. Si hay cambios locales, guardarlos antes de integrar. No trabajar directamente sobre main. Integrar mediante Pull Request.
+El catálogo inicial incluye datos DEMO, sin evaluaciones precargadas en una base nueva. Se pueden generar desde CU025. La carpeta `api/tools/db-demo/` contiene los SQL; usar el catálogo compatible con V5 mediante el instalador. El CSV ficticio de demostración no contiene datos reales.
 
-## Persistencia y datos de prueba
+## Seguridad y entrega
 
-Scripts SQL: `api/src/main/resources/db/migration/` (V1–V9), ejecutados por Flyway automáticamente. Carga inicial ficticia: `api/tools/db-demo/`, invocada por `INSTALAR.cmd`. No editar migraciones ya aplicadas ni borrar volúmenes para solucionar errores. Datos base de Diseño: consultor activo `CONSULTOR`, puestos y candidatos DEMO, catálogo de competencias, factores, opciones y preguntas. Generar una evaluación mediante CU025 para probar CU026/CU028. No hay contraseña común entre instalaciones. Los datos generados durante las pruebas de una PC no se transfieren por Git.
+No versionar `api/.env`, `api/local/`, certificados privados, claves de candidatos, exportaciones, `node_modules`, `target` ni `.next`. La auditoría Gitleaks del historial previo a este cierre no detectó secretos; repetir tras los últimos cambios. El entorno HTTPS está pensado para desarrollo/demostración local, no para despliegue público de producción.
 
-## Patrones de diseño
-
-DAO para persistencia, más Adapter (archivos CSV, CU006), Strategy (selección de preguntas, CU026), Builder (modelo histórico, CU025), Factory Method (identidades de sesión, CU001). Consultar [diagramas DESO y justificación](documentacion/Diagramas_DESO/LEEME.md). Se conservan los originales de Diseño en `documentacion/Diagramas/`.
-
-## Alcance y estado de entrega
-
-Nuevos CU006, CU009, CU013, CU017, CU029 y búsqueda/consulta/alta CU024 implementados y probados; CU001, CU020–CU023, CU025, CU026 y CU028 reutilizados y adaptados según corresponda. CU030/CU031 no implementados: confirmar alcance CU024 con docente. CU033 opcional, código legado en modo simulado. Estado de la revisión documental: se prepararon 19 diagramas DESO y se revisó su presentación; el A1 es un modelo de diseño (no un inventario exhaustivo de clases Java). Pendientes de entrega: integración del frontend administrativo y navegación general, pruebas funcionales del sistema integrado, evidencia de cobertura exigida, build final y una instalación limpia. La revisión del historial Git y la confirmación del alcance CU024 son necesarias antes de publicar el repositorio. No publicar archivos `api/local`, `.env`, certificados o claves, exportaciones de candidatos, datos personales ni `node_modules`, `target`, `.next`.
+La integración funcional se verificó en una instalación existente. Debe comprobarse el nuevo lanzador y, cuando sea posible, una instalación desde cero en otro equipo antes de afirmar reproducibilidad completa.

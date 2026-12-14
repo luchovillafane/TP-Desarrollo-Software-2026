@@ -17,7 +17,11 @@ try {
     Mostrar-Acceso
     Write-Host 'Aplicacion lista. Si Chrome advierte sobre el certificado local, revisa que la URL sea https://localhost:8443.' -ForegroundColor Green
     Write-Host 'Mantene esta ventana abierta. Ctrl+C para detener la aplicacion.'
-    try { Start-Process 'https://localhost:8443' } catch { Write-Host 'Abre https://localhost:8443 en el navegador.' }
+    if ($env:G27_INICIO_UNIFICADO -eq '1') {
+        Write-Host 'El lanzador unificado abrira Next.js cuando este listo.'
+    } else {
+        try { Start-Process 'https://localhost:8443' } catch { Write-Host 'Abre https://localhost:8443 en el navegador.' }
+    }
     while (!$proceso.HasExited) { Start-Sleep -Seconds 2; $proceso.Refresh() }
     throw "Spring Boot se detuvo (codigo $($proceso.ExitCode)). Revisa local/app-out.log."
 } catch { Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red; exit 1 }
